@@ -1,4 +1,5 @@
 use crate::{Result, frame::Surface};
+use windows::Win32::Foundation::RECT;
 use windows::{
     Win32::Graphics::{Direct3D::*, Direct3D11::*, Dxgi::*},
     core::Interface,
@@ -8,44 +9,109 @@ pub struct Capture {
     duplication: IDXGIOutputDuplication,
     context: ID3D11DeviceContext,
     staging: ID3D11Texture2D,
+    pub bounds: RECT,
     pub surface: Surface,
     staged: bool,
     pointer: DXGI_OUTDUPL_POINTER_POSITION,
     shape: DXGI_OUTDUPL_POINTER_SHAPE_INFO,
     bitmap: Vec<u8>,
 }
-impl Capture {
-    pub fn open(request: Option<u32>) -> Result<Self> {
-        unsafe {
-            let factory: IDXGIFactory1 = CreateDXGIFactory1()?;
-            let mut outputs = Vec::new();
-            let mut i = 0;
-            while let Ok(adapter) = factory.EnumAdapters1(i) {
-                i += 1;
-                let mut j = 0;
-                while let Ok(output) = adapter.EnumOutputs(j) {
-                    j += 1;
-                    let desc = output.GetDesc()?;
-                    if !desc.AttachedToDesktop.as_bool() {
-                        continue;
-                    }
-                    let name = String::from_utf16_lossy(&desc.DeviceName);
-                    let number = name
-                        .trim_end_matches('\0')
-                        .trim_start_matches(r"\\.\DISPLAY")
-                        .parse::<u32>()?;
-                    outputs.push((number, adapter.clone(), output));
+
+#[derive(Clone, Copy)]
+struct Monitor {
+    number: u32,
+    bounds: RECT,
+}
+
+impl Monitor {
+    fn primary(self) -> bool {
+        self.bounds.left == 0 && self.bounds.top == 0
+    }
+}
+
+fn select(monitors: &[Monitor], request: Option<u32>) -> Result<usize> {
+    let index = match request {
+        Some(n) => n
+            .checked_sub(1)
+            .map(|i| i as usize)
+            .filter(|&i| i < monitors.len())
+            .or_else(|| monitors.iter().position(|m| m.number == n)),
+        None => monitors
+            .iter()
+            .position(|m| !m.primary())
+            .or_else(|| monitors.first().map(|_| 0)),
+    };
+    index.ok_or_else(|| "monitor unavailable".into())
+}
+
+pub struct Output {
+    monitor: Monitor,
+    adapter: IDXGIAdapter1,
+    output: IDXGIOutput,
+}
+
+pub fn discover(request: Option<u32>) -> Result<Output> {
+    unsafe {
+        let factory: IDXGIFactory1 = CreateDXGIFactory1()?;
+        let mut outputs = Vec::new();
+        let mut i = 0;
+        while let Ok(adapter) = factory.EnumAdapters1(i) {
+            i += 1;
+            let mut j = 0;
+            while let Ok(output) = adapter.EnumOutputs(j) {
+                j += 1;
+                let desc = output.GetDesc()?;
+                if !desc.AttachedToDesktop.as_bool() {
+                    continue;
                 }
+                let bounds = desc.DesktopCoordinates;
+                if bounds.right <= bounds.left || bounds.bottom <= bounds.top {
+                    continue;
+                }
+                let name = String::from_utf16_lossy(&desc.DeviceName);
+                let number = name
+                    .split('\0')
+                    .next()
+                    .unwrap()
+                    .strip_prefix(r"\\.\DISPLAY")
+                    .ok_or("unexpected DXGI display name")?
+                    .parse()?;
+                outputs.push(Output {
+                    monitor: Monitor { number, bounds },
+                    adapter: adapter.clone(),
+                    output,
+                });
             }
-            outputs.sort_by_key(|v| match v.0 {
-                2 => 0,
-                1 => 1,
-                n => n,
-            });
-            let (number, adapter, output) = outputs
-                .into_iter()
-                .find(|v| request.is_none_or(|n| n == v.0))
-                .ok_or("monitor unavailable")?;
+        }
+        outputs.sort_by_key(|o| (!o.monitor.primary(), o.monitor.number));
+        let monitors: Vec<_> = outputs.iter().map(|o| o.monitor).collect();
+        for (i, m) in monitors.iter().enumerate() {
+            let r = m.bounds;
+            eprintln!(
+                "[{}] DISPLAY{}: {}x{} at ({}, {}){}",
+                i + 1,
+                m.number,
+                r.right - r.left,
+                r.bottom - r.top,
+                r.left,
+                r.top,
+                if m.primary() { " primary" } else { "" }
+            );
+        }
+        let index = select(&monitors, request)?;
+        eprintln!("Selected [{}] DISPLAY{}", index + 1, monitors[index].number);
+        Ok(outputs.remove(index))
+    }
+}
+
+impl Capture {
+    pub fn open(selected: Output) -> Result<Self> {
+        let Output {
+            monitor: Monitor { number, bounds },
+            adapter,
+            output,
+        } = selected;
+        unsafe {
             let mut device = None;
             let mut context = None;
             D3D11CreateDevice(
@@ -84,6 +150,7 @@ impl Capture {
                 Some(&mut staging),
             )?;
             Ok(Self {
+                bounds,
                 duplication,
                 context: context.unwrap(),
                 staging: staging.unwrap(),
@@ -168,5 +235,44 @@ impl Capture {
             }
             Ok(true)
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    #[ignore = "requires an interactive Windows desktop"]
+    fn desktop_discovery() -> Result<()> {
+        use windows::Win32::UI::HiDpi::*;
+        unsafe { SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2)? };
+        let selected = discover(None)?.monitor;
+        let index = if selected.primary() { 1 } else { 2 };
+        assert_eq!(discover(Some(index))?.monitor.number, selected.number);
+        Ok(())
+    }
+
+    #[test]
+    fn monitor_selection() {
+        let primary = Monitor {
+            number: 7,
+            bounds: RECT::default(),
+        };
+        let secondary = Monitor {
+            number: 38,
+            bounds: RECT {
+                left: -1920,
+                ..Default::default()
+            },
+        };
+        let monitors = [primary, secondary];
+        assert_eq!(select(&monitors, None).unwrap(), 1);
+        assert_eq!(select(&monitors, Some(1)).unwrap(), 0);
+        assert_eq!(select(&monitors, Some(2)).unwrap(), 1);
+        assert_eq!(select(&monitors, Some(38)).unwrap(), 1);
+        assert_eq!(select(&[primary], None).unwrap(), 0);
+        assert!(select(&monitors, Some(3)).is_err());
+        assert!(select(&[], None).is_err());
     }
 }

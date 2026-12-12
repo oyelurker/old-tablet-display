@@ -1,0 +1,155 @@
+use std::{
+    io::{self, Read},
+    net::TcpListener,
+    sync::{Arc, Mutex},
+};
+use windows::Win32::{
+    Foundation::RECT,
+    UI::{Input::KeyboardAndMouse::*, WindowsAndMessaging::*},
+};
+
+#[derive(Default)]
+struct State {
+    bounds: Option<RECT>,
+    pressed: bool,
+}
+
+#[derive(Default, Clone)]
+pub struct Target(Arc<Mutex<State>>);
+
+pub struct Active<'a>(&'a Target);
+
+impl Target {
+    pub fn activate(&self, bounds: RECT) -> Active<'_> {
+        self.0.lock().unwrap().bounds = Some(bounds);
+        Active(self)
+    }
+}
+
+impl Drop for Active<'_> {
+    fn drop(&mut self) {
+        let mut state = self.0.0.lock().unwrap();
+        state.bounds = None;
+        state.release();
+    }
+}
+
+// RECT ends are exclusive. Aim at the center of the target pixel's
+// 16-bit bin so Windows' floor(abs * extent / 65536) recovers that pixel.
+fn axis(norm: u16, start: i32, end: i32, origin: i32, extent: i32) -> i32 {
+    let pixel =
+        i64::from(start - origin) + (i64::from(norm) * i64::from(end - start - 1) + 32767) / 65535;
+    (((2 * pixel + 1) * 32768) / i64::from(extent)).clamp(0, 65535) as i32
+}
+
+fn inject(dx: i32, dy: i32, flags: MOUSE_EVENT_FLAGS) -> io::Result<()> {
+    let input = INPUT {
+        r#type: INPUT_MOUSE,
+        Anonymous: INPUT_0 {
+            mi: MOUSEINPUT {
+                dx,
+                dy,
+                dwFlags: flags,
+                ..Default::default()
+            },
+        },
+    };
+    if unsafe { SendInput(&[input], size_of::<INPUT>() as i32) } != 1 {
+        return Err(io::Error::last_os_error());
+    }
+    Ok(())
+}
+
+impl State {
+    fn release(&mut self) {
+        if self.pressed {
+            match inject(0, 0, MOUSEEVENTF_LEFTUP) {
+                Ok(()) => self.pressed = false,
+                Err(e) => eprintln!("Mouse release failed: {e}"),
+            }
+        }
+    }
+
+    fn packet(&mut self, [action, pointer, xh, xl, yh, yl]: [u8; 6]) -> io::Result<()> {
+        let Some(r) = self.bounds else { return Ok(()) };
+        if pointer != 0 {
+            return Ok(());
+        }
+        let button = match action {
+            0 if !self.pressed => MOUSEEVENTF_LEFTDOWN,
+            1 if self.pressed => MOUSE_EVENT_FLAGS(0),
+            2 if self.pressed => MOUSEEVENTF_LEFTUP,
+            3 => {
+                self.release();
+                return Ok(());
+            }
+            _ => return Ok(()),
+        };
+        let (left, top, width, height) = unsafe {
+            (
+                GetSystemMetrics(SM_XVIRTUALSCREEN),
+                GetSystemMetrics(SM_YVIRTUALSCREEN),
+                GetSystemMetrics(SM_CXVIRTUALSCREEN),
+                GetSystemMetrics(SM_CYVIRTUALSCREEN),
+            )
+        };
+        if width <= 0 || height <= 0 {
+            return Err(io::Error::other("invalid virtual screen"));
+        }
+        let x = axis(u16::from_be_bytes([xh, xl]), r.left, r.right, left, width);
+        let y = axis(u16::from_be_bytes([yh, yl]), r.top, r.bottom, top, height);
+        inject(
+            x,
+            y,
+            MOUSEEVENTF_MOVE | MOUSEEVENTF_ABSOLUTE | MOUSEEVENTF_VIRTUALDESK | button,
+        )?;
+        self.pressed = action != 2;
+        Ok(())
+    }
+}
+
+pub fn listen(listener: TcpListener) -> Target {
+    let target = Target::default();
+    let worker = target.clone();
+    std::thread::spawn(move || {
+        for connection in listener.incoming() {
+            let result: io::Result<()> = connection.and_then(|mut socket| {
+                socket.set_nodelay(true)?;
+                eprintln!("Touch connected");
+                let mut packet = [0; 6];
+                loop {
+                    socket.read_exact(&mut packet)?;
+                    worker.0.lock().unwrap().packet(packet)?;
+                }
+            });
+            worker.0.lock().unwrap().release();
+            if let Err(e) = result {
+                eprintln!("Touch disconnected: {e}");
+            }
+        }
+    });
+    target
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn pixel_round_trip() {
+        for (start, size, origin, extent) in [
+            (-1920, 1920, -1920, 4480),
+            (2560, 1920, 0, 4480),
+            (-1200, 1200, -1200, 2640),
+            (0, 1440, -1200, 2640),
+            (120, 1200, 0, 1440),
+            (0, 1920, 0, 1920),
+        ] {
+            for pixel in 0..size {
+                let norm = ((pixel * 65535 + (size - 1) / 2) / (size - 1)) as u16;
+                let abs = axis(norm, start, start + size, origin, extent);
+                assert_eq!(origin + abs * extent / 65536, start + pixel);
+            }
+        }
+    }
+}

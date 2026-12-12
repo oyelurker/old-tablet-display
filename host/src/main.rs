@@ -2,6 +2,7 @@ mod capture;
 mod encoder;
 mod frame;
 mod h264;
+mod touch;
 mod transport;
 
 #[cfg(test)]
@@ -118,11 +119,11 @@ impl Options {
     }
 }
 
-fn session(socket: TcpStream, options: &Options) -> Result<()> {
+fn session(socket: TcpStream, options: &Options, target: &touch::Target) -> Result<()> {
     socket.set_read_timeout(Some(Duration::from_millis(1)))?;
     let probe = socket.try_clone()?;
     let mut tx = transport::Sender::new(socket)?;
-    let mut source = capture::Capture::open(options.monitor)?;
+    let mut source = capture::Capture::open(capture::discover(options.monitor)?)?;
     let mut frame = frame::Frame::new(&source.surface, options.width, options.height)?;
     let rate = options.rate;
     eprintln!(
@@ -137,6 +138,7 @@ fn session(socket: TcpStream, options: &Options) -> Result<()> {
     let mut pixels = Vec::new();
     let mut config = Vec::new();
     let mut retry = false;
+    let _active = target.activate(source.bounds);
     loop {
         let start = Instant::now();
         // OpenH264 may skip a picture for rate control. Prefer a newer capture,
@@ -173,23 +175,33 @@ fn session(socket: TcpStream, options: &Options) -> Result<()> {
 fn main() -> Result<()> {
     let mut options = Options::parse(std::env::args().skip(1))?;
     let listener = TcpListener::bind("127.0.0.1:7000")?;
-    if !options.skip_adb
-        && !Command::new("adb")
-            .args(["reverse", "tcp:7000", "tcp:7000"])
-            .status()?
-            .success()
-    {
-        return Err("adb reverse failed".into());
+    let control = TcpListener::bind("127.0.0.1:7001")?;
+    unsafe {
+        use windows::Win32::UI::HiDpi::*;
+        SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2)?;
     }
+    capture::discover(options.monitor)?;
+    if !options.skip_adb {
+        for port in ["tcp:7000", "tcp:7001"] {
+            if !Command::new("adb")
+                .args(["reverse", port, port])
+                .status()?
+                .success()
+            {
+                return Err(format!("adb reverse failed for {port}").into());
+            }
+        }
+    }
+    let target = touch::listen(control);
     unsafe {
         CoInitializeEx(None, COINIT_MULTITHREADED).ok()?;
         if MFStartup(MF_VERSION, MFSTARTUP_FULL).is_err() {
             options.software = true;
         }
     }
-    eprintln!("Listening on 127.0.0.1:7000");
+    eprintln!("Listening on 127.0.0.1:7000 (video), 127.0.0.1:7001 (touch)");
     for connection in listener.incoming() {
-        if let Err(e) = session(connection?, &options) {
+        if let Err(e) = session(connection?, &options, &target) {
             eprintln!("Session ended: {e}");
         }
     }
