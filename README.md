@@ -1,6 +1,6 @@
 # old-tablet-display
 
-Stream a Windows desktop output over USB to a fullscreen Android tablet. To use the tablet as a 16:10 extended desktop, capture a second output from the separately installed Virtual Display Driver. With one active output the tablet mirrors that desktop. The USB stream carries video only.
+Stream a Windows desktop output over USB to a fullscreen Android tablet. To use the tablet as a 16:10 extended desktop, capture a second output from the separately installed Virtual Display Driver. With one active output the tablet mirrors that desktop. A second USB connection sends primary-finger taps and drags as Windows left mouse input.
 
 ## Build
 
@@ -21,14 +21,7 @@ cargo build --release --locked --manifest-path host/Cargo.toml
 2. Download the signed `VirtualDriverControl-*-x64.exe` from the [Virtual Display Driver releases](https://github.com/VirtualDrivers/Virtual-Display-Driver/releases) and run it from outside this repository. In **Dashboard → Display driver lifecycle**, choose **Download & install** and approve the Windows administrator prompt.
 3. Once Control reports **Driver online**, set the virtual display count to **1**. If Windows does not offer **1920 × 1200**, add **1920 × 1200** at **60 Hz** in Control's **Display Modes** panel and apply it.
 4. Open **Settings → System → Display**. Use **Identify**, select the new virtual screen, and choose **Extend desktop to this display**. Set **Display resolution** to **1920 × 1200** and **Display orientation** to **Landscape**, then keep the changes. This is the landscape equivalent of the tablet's 1200 × 1920 panel.
-5. Run the USB smoke test below. The Windows Settings display number can differ from the `DISPLAYn` suffix that the host uses. To list the active device names and desktop sizes, run the following in a PowerShell window on the Windows desktop.
-
-   ```powershell
-   Add-Type -AssemblyName System.Windows.Forms
-   [System.Windows.Forms.Screen]::AllScreens | Select-Object DeviceName, Bounds, Primary
-   ```
-
-   Use the suffix of the 1920×1200 output. On the Phase 2A test machine, Windows Settings showed Monitor 2 and the device name was `DISPLAY38`, so the command was `.\host\target\release\old-tablet-display.exe --monitor 38`. Once the viewer connects, look for `DISPLAY38: 1920x1200` and `Encoding 1920x1200 at 10 Mbps`. Move a window onto the extended desktop and check that it appears on the tablet.
+5. Run the USB smoke test below. The host lists active displays and selects the first extended output automatically. On the test machine, Windows Settings showed Monitor 2 and the host logged `Selected [2] DISPLAY38`. If you have several extended outputs, use the startup list to choose the 1920×1200 output with `--monitor N`. Once the viewer connects, look for `Encoding 1920x1200 at 10 Mbps`. Move a window onto the extended desktop and check that it appears on the tablet.
 
 If you cannot add the mode in Control, back up `C:\VirtualDisplayDriver\vdd_settings.xml` and open it as an administrator. Add the following entry inside `<resolutions>`, then use **Restart device** in Control and select the new resolution in Windows.
 
@@ -59,9 +52,11 @@ adb shell am start -n org.oldtabletdisplay.viewer/.MainActivity
 
 Move a window on the selected display. Confirm the image follows, fills the available area with preserved aspect ratio, and resumes after leaving and reopening the app. The host logs the display and encoder. Use `adb logcat -s TabletDisplay` to inspect viewer errors.
 
-The host prefers `DISPLAY2`, then `DISPLAY1`, then the lowest-numbered active DXGI output. `--monitor N` selects the numeric suffix of a Windows `DISPLAYn` name, for example `--monitor 2` selects `DISPLAY2`. An unavailable output produces `monitor unavailable` when the viewer connects. Use `--software` to exercise OpenH264. For a manually configured tunnel run `adb reverse tcp:7000 tcp:7000` before starting the host with `--skip-adb`. After unplugging USB, restore the reverse mapping or restart the host.
+The host lists active DXGI outputs with the primary first, then other outputs by numeric device suffix. It selects the first non-primary output by default and falls back to primary. `--monitor N` first checks the one-based list index, then the Windows device suffix. For a list of `[1] DISPLAY1` and `[2] DISPLAY38`, both `--monitor 2` and `--monitor 38` select the extended screen. Use `--software` to exercise OpenH264.
 
-Use Ctrl+C to stop the host and `adb reverse --remove tcp:7000` to remove the mapping.
+Check that both reverse mappings appear. Tap targets near each corner of the video, drag a window by its title bar, and release. Check that touches in any letterbox margins have no effect and that a second finger does not take over a drag.
+
+For manual setup run `adb reverse tcp:7000 tcp:7000` and `adb reverse tcp:7001 tcp:7001` before starting the host with `--skip-adb`. After unplugging USB, restore both mappings or restart the host. Use Ctrl+C to stop the host and remove the mappings with `adb reverse --remove tcp:7000` and `adb reverse --remove tcp:7001`.
 
 ## Video path
 
