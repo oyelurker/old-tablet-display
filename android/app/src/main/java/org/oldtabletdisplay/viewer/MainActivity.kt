@@ -18,6 +18,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         view = SurfaceView(this)
         view.holder.addCallback(this)
+        // The centered SurfaceView is the rendered rectangle. Bars belong to its parent.
+        view.setOnTouchListener { surface, event ->
+            client?.touch?.onTouch(surface, event) ?: false
+        }
         setContentView(view)
     }
 

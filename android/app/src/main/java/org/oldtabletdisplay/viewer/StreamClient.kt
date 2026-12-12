@@ -13,7 +13,11 @@ class StreamClient(
     @Volatile private var stopped = false
     @Volatile private var connection: Socket? = null
 
+    @Volatile var touch: TouchClient? = null
+        private set
+
     fun stop() {
+        touch?.stop()
         stopped = true
         connection?.close()
     }
@@ -53,12 +57,15 @@ class StreamClient(
                         decoder?.close()
                         decoder = null
                         decoder = AvcDecoder(surface, bytes, size, resize) { socket.close() }
+                        if (touch == null && !stopped) touch = TouchClient()
                     }
                     2 -> checkNotNull(decoder).submit(bytes, size)
                     else -> error("Unknown packet type")
                 }
             }
         } finally {
+            touch?.stop()
+            touch = null
             decoder?.close()
         }
     }
