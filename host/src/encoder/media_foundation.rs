@@ -17,6 +17,7 @@ pub struct Hardware {
     events: IMFMediaEventGenerator,
     input_ready: bool,
     index: i64,
+    fps: i64,
 }
 
 impl Drop for Hardware {
@@ -28,7 +29,7 @@ impl Drop for Hardware {
 }
 
 impl Hardware {
-    pub fn open(f: &Frame) -> Result<Self> {
+    pub fn open(f: &Frame, rate: super::Rate) -> Result<Self> {
         unsafe {
             let mut ptr = std::ptr::null_mut();
             let mut count = 0;
@@ -53,7 +54,7 @@ impl Hardware {
                 .collect();
             CoTaskMemFree(Some(ptr.cast()));
             for activation in candidates {
-                match Self::configure(&activation, f) {
+                match Self::configure(&activation, f, rate) {
                     Ok(hw) => {
                         eprintln!("Using Media Foundation hardware encoder");
                         return Ok(hw);
@@ -67,7 +68,7 @@ impl Hardware {
             Err("no compatible encoder".into())
         }
     }
-    fn configure(activation: &IMFActivate, f: &Frame) -> Result<Self> {
+    fn configure(activation: &IMFActivate, f: &Frame, rate: super::Rate) -> Result<Self> {
         unsafe {
             let transform: IMFTransform = activation.ActivateObject()?;
             transform
@@ -77,19 +78,19 @@ impl Hardware {
             codec.SetValue(&CODECAPI_AVLowLatencyMode, &VARIANT::from(true))?;
             // Baseline also forbids B slices on devices without a B-count control.
             let _ = codec.SetValue(&CODECAPI_AVEncMPVDefaultBPictureCount, &VARIANT::from(0u32));
-            let _ = codec.SetValue(&CODECAPI_AVEncMPVGOPSize, &VARIANT::from(30u32));
+            let _ = codec.SetValue(&CODECAPI_AVEncMPVGOPSize, &VARIANT::from(rate.fps));
             let video = |subtype| -> Result<IMFMediaType> {
                 let media = MFCreateMediaType()?;
                 media.SetGUID(&MF_MT_MAJOR_TYPE, &MFMediaType_Video)?;
                 media.SetGUID(&MF_MT_SUBTYPE, &subtype)?;
                 media.SetUINT64(&MF_MT_FRAME_SIZE, (f.width as u64) << 32 | f.height as u64)?;
-                media.SetUINT64(&MF_MT_FRAME_RATE, 30 << 32 | 1)?;
+                media.SetUINT64(&MF_MT_FRAME_RATE, (rate.fps as u64) << 32 | 1)?;
                 media.SetUINT64(&MF_MT_PIXEL_ASPECT_RATIO, 1 << 32 | 1)?;
                 media.SetUINT32(&MF_MT_INTERLACE_MODE, MFVideoInterlace_Progressive.0 as u32)?;
                 Ok(media)
             };
             let output = video(MFVideoFormat_H264)?;
-            output.SetUINT32(&MF_MT_AVG_BITRATE, 4_000_000)?;
+            output.SetUINT32(&MF_MT_AVG_BITRATE, rate.bps)?;
             output.SetUINT32(
                 &MF_MT_MPEG2_PROFILE,
                 eAVEncH264VProfile_ConstrainedBase.0 as u32,
@@ -105,6 +106,7 @@ impl Hardware {
                 events,
                 input_ready: false,
                 index: 0,
+                fps: rate.fps as i64,
             })
         }
     }
@@ -154,9 +156,10 @@ impl Hardware {
             buffer.SetCurrentLength(size)?;
             let sample = MFCreateSample()?;
             sample.AddBuffer(&buffer)?;
-            sample.SetSampleTime(self.index * 10_000_000 / 30)?;
-            sample.SetSampleDuration(10_000_000 / 30)?;
+            let start = self.index * 10_000_000 / self.fps;
             self.index += 1;
+            sample.SetSampleTime(start)?;
+            sample.SetSampleDuration(self.index * 10_000_000 / self.fps - start)?;
             self.transform.ProcessInput(0, &sample, 0)?;
             self.wait(false)?;
             let info = self.transform.GetOutputStreamInfo(0)?;

@@ -40,7 +40,15 @@ Use Ctrl+C to stop the host and `adb reverse --remove tcp:7000` to remove the ma
 
 ## Video path
 
-DXGI Desktop Duplication supplies the most recent desktop image. The host rotates, scales down to fit 1280×720, and converts BGRA to I420 on the CPU. The Media Foundation hardware path takes NV12. OpenH264 handles software fallback. The target is up to 30 fps at 4 Mbps. Use a release build for latency measurements.
+The Windows host defaults to the monitor's native resolution at up to 30 fps and a target of 10 Mbps. To try a smaller stream, run
+
+```powershell
+.\host\target\release\old-tablet-display.exe --width 1440 --height 900 --bitrate 10 --fps 30
+```
+
+Set just one dimension to preserve the monitor's aspect ratio. Setting both stretches the image to the requested size. Dimensions round down to even pixels. Bitrate is in whole Mbps.
+
+The host composites the DXGI hardware pointer onto the BGRA image before rotation, scaling and I420 conversion. Pointer moves trigger updates even on a static desktop. Media Foundation takes NV12 and OpenH264 provides software fallback. Use a release build for latency measurements.
 
 The viewer feeds complete access units to MediaCodec and drains output directly to a SurfaceView. Android 11+ devices with decoder low-latency support enable it. Actual latency depends on capture, encoding, USB transport and the device decoder.
 

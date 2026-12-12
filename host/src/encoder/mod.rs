@@ -2,21 +2,29 @@ mod media_foundation;
 mod openh264;
 use crate::{Result, frame::Frame, h264::Stream};
 
+#[derive(Clone, Copy)]
+pub struct Rate {
+    pub bps: u32,
+    pub fps: u32,
+}
+
 pub struct Encoder {
+    rate: Rate,
     hardware: Option<media_foundation::Hardware>,
     software: Option<::openh264::encoder::Encoder>,
     pub stream: Stream,
 }
 impl Encoder {
-    pub fn new(frame: &Frame, software: bool) -> Self {
+    pub fn new(frame: &Frame, software: bool, rate: Rate) -> Self {
         let hardware = if software {
             None
         } else {
-            media_foundation::Hardware::open(frame)
+            media_foundation::Hardware::open(frame, rate)
                 .map_err(|e| eprintln!("Hardware unavailable: {e}"))
                 .ok()
         };
         Self {
+            rate,
             hardware,
             software: None,
             stream: Stream::default(),
@@ -38,7 +46,7 @@ impl Encoder {
         }
         if self.software.is_none() {
             eprintln!("Using OpenH264 software encoder");
-            self.software = Some(openh264::open()?);
+            self.software = Some(openh264::open(self.rate)?);
         }
         let bytes = openh264::encode(self.software.as_mut().unwrap(), f)?;
         self.stream.parse(&bytes, w, h)

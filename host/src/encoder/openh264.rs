@@ -1,11 +1,13 @@
 use crate::{Result, frame::Frame};
 use ::openh264::{OpenH264API, encoder::*, formats::YUVSlices};
-pub fn open() -> Result<Encoder> {
+pub fn open(rate: super::Rate) -> Result<Encoder> {
     let config = EncoderConfig::new()
         .profile(Profile::Baseline)
-        .bitrate(BitRate::from_bps(4_000_000))
-        .max_frame_rate(FrameRate::from_hz(30.0))
-        .intra_frame_period(IntraFramePeriod::from_num_frames(30));
+        .rate_control_mode(RateControlMode::Bitrate)
+        .skip_frames(true)
+        .bitrate(BitRate::from_bps(rate.bps))
+        .max_frame_rate(FrameRate::from_hz(rate.fps as f32))
+        .intra_frame_period(IntraFramePeriod::from_num_frames(rate.fps));
     Ok(Encoder::with_api_config(
         OpenH264API::from_source(),
         config,

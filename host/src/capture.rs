@@ -1,4 +1,4 @@
-use crate::Result;
+use crate::{Result, frame::Surface};
 use windows::{
     Win32::Graphics::{Direct3D::*, Direct3D11::*, Dxgi::*},
     core::Interface,
@@ -8,9 +8,11 @@ pub struct Capture {
     duplication: IDXGIOutputDuplication,
     context: ID3D11DeviceContext,
     staging: ID3D11Texture2D,
-    pub width: usize,
-    pub height: usize,
-    pub rotation: i32,
+    pub surface: Surface,
+    staged: bool,
+    pointer: DXGI_OUTDUPL_POINTER_POSITION,
+    shape: DXGI_OUTDUPL_POINTER_SHAPE_INFO,
+    bitmap: Vec<u8>,
 }
 impl Capture {
     pub fn open(request: Option<u32>) -> Result<Self> {
@@ -85,38 +87,74 @@ impl Capture {
                 duplication,
                 context: context.unwrap(),
                 staging: staging.unwrap(),
-                width: mode.Width as usize,
-                height: mode.Height as usize,
-                rotation: desc.Rotation.0,
+                surface: Surface {
+                    width: mode.Width as usize,
+                    height: mode.Height as usize,
+                    rotation: desc.Rotation.0,
+                },
+                staged: false,
+                pointer: Default::default(),
+                shape: Default::default(),
+                bitmap: Vec::new(),
             })
         }
     }
 
-    pub fn grab(&self, pixels: &mut Vec<u8>) -> Result<bool> {
+    fn update(
+        &mut self,
+        info: &DXGI_OUTDUPL_FRAME_INFO,
+        resource: Option<IDXGIResource>,
+    ) -> Result<()> {
+        if info.LastMouseUpdateTime != 0 {
+            self.pointer = info.PointerPosition;
+        }
+        unsafe {
+            if info.PointerShapeBufferSize > 0 {
+                self.bitmap.resize(info.PointerShapeBufferSize as usize, 0);
+                let mut size = 0;
+                self.duplication.GetFramePointerShape(
+                    info.PointerShapeBufferSize,
+                    self.bitmap.as_mut_ptr().cast(),
+                    &mut size,
+                    &mut self.shape,
+                )?;
+                self.bitmap.truncate(size as usize);
+            }
+            // Keep the staging texture cursor-free, even on move-only acquisitions.
+            if !self.staged || info.LastPresentTime != 0 {
+                let texture = resource
+                    .ok_or("missing desktop texture")?
+                    .cast::<ID3D11Texture2D>()?;
+                self.context.CopyResource(&self.staging, &texture);
+                self.staged = true;
+            }
+        }
+        Ok(())
+    }
+
+    pub fn grab(&mut self, pixels: &mut Vec<u8>, timeout_ms: u32) -> Result<bool> {
         unsafe {
             let mut resource = None;
             let mut info = Default::default();
             if let Err(e) = self
                 .duplication
-                .AcquireNextFrame(100, &mut info, &mut resource)
+                .AcquireNextFrame(timeout_ms, &mut info, &mut resource)
             {
                 if e.code() == DXGI_ERROR_WAIT_TIMEOUT {
                     return Ok(false);
                 }
                 return Err(e.into());
             }
-            let texture = resource.unwrap().cast::<ID3D11Texture2D>();
-            if let Ok(source) = &texture {
-                self.context.CopyResource(&self.staging, source);
-            }
+            let update = self.update(&info, resource);
             self.duplication.ReleaseFrame()?;
-            texture?;
+            update?;
             let mut mapped = D3D11_MAPPED_SUBRESOURCE::default();
             self.context
                 .Map(&self.staging, 0, D3D11_MAP_READ, 0, Some(&mut mapped))?;
             let stride = mapped.RowPitch as usize;
-            pixels.resize(self.width * self.height * 4, 0);
-            for (row, dst) in pixels.chunks_exact_mut(self.width * 4).enumerate() {
+            let row_bytes = self.surface.width * 4;
+            pixels.resize(row_bytes * self.surface.height, 0);
+            for (row, dst) in pixels.chunks_exact_mut(row_bytes).enumerate() {
                 std::ptr::copy_nonoverlapping(
                     mapped.pData.cast::<u8>().add(row * stride),
                     dst.as_mut_ptr(),
@@ -124,6 +162,10 @@ impl Capture {
                 );
             }
             self.context.Unmap(&self.staging, 0);
+            if self.pointer.Visible.as_bool() {
+                self.surface
+                    .draw_pointer(pixels, self.pointer.Position, &self.shape, &self.bitmap);
+            }
             Ok(true)
         }
     }
