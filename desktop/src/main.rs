@@ -1,5 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 mod labels;
+mod platform;
+use platform::{Command, Instance, Tray};
 mod view;
 use eframe::egui::{self, Color32, RichText, ViewportCommand};
 use old_tablet_display::Status;
@@ -11,13 +13,28 @@ struct App {
     labels: Option<labels::Labels>,
     page: usize,
     exiting: bool,
+    instance: Instance,
+    tray: Option<Tray>,
+    confirm_close: bool,
+    launch: bool,
 }
 
 impl App {
-    fn new(ctx: &egui::Context) -> Self {
+    fn new(ctx: &egui::Context, instance: Instance) -> Self {
         let control = Control::new();
         view::appearance(ctx, control.prefs.light);
+        let tray = Tray::new(ctx)
+            .map_err(|e| {
+                platform::error(&format!(
+                    "Tray unavailable: {e}. Closing the window will exit."
+                ))
+            })
+            .ok();
         Self {
+            instance,
+            tray,
+            confirm_close: false,
+            launch: true,
             control,
             labels: None,
             page: 0,
@@ -31,8 +48,57 @@ impl eframe::App for App {
         let c = &mut self.control;
         c.tick(ctx);
         let before = c.prefs.clone();
-        if ctx.input(|i| i.viewport().close_requested()) {
-            self.exiting = true;
+        let mut hide = false;
+        let mut open = self.instance.requested();
+        if self.launch && ctx.cumulative_frame_nr() > 0 {
+            self.launch = false;
+            hide = c.prefs.start_hidden && self.tray.is_some();
+            if c.prefs.start_stream {
+                c.start();
+            }
+        }
+        if let Some(tray) = &mut self.tray {
+            tray.set_active(c.active());
+            for cmd in tray.actions.try_iter() {
+                match cmd {
+                    Command::Open => open = true,
+                    Command::Start if !self.exiting => c.start(),
+                    Command::Stop => c.stop(),
+                    Command::Exit => self.exiting = true,
+                    _ => {}
+                }
+            }
+        }
+        if !self.exiting && ctx.input(|i| i.viewport().close_requested()) {
+            if self.tray.is_some() && c.prefs.close_to_tray {
+                ctx.send_viewport_cmd(ViewportCommand::CancelClose);
+                if c.prefs.explained_tray {
+                    hide = true;
+                } else {
+                    self.confirm_close = true;
+                }
+            } else {
+                self.exiting = true;
+            }
+        }
+        if self.confirm_close && !self.exiting {
+            egui::Modal::new(egui::Id::new("close")).show(ctx,|ui|{
+                ui.set_max_width(360.);
+                ui.heading("Keep running in the tray?");
+                ui.label("Closing hides the window. Your display stays connected. Click the tray icon to reopen, or right-click it and choose Exit to stop and quit.");
+                ui.horizontal(|ui|{
+                    if ui.button("Hide in tray").clicked(){hide=true;self.confirm_close=false;c.prefs.explained_tray=true;}
+                    if ui.button("Exit now").clicked(){self.exiting=true;}
+                    if ui.button("Cancel").clicked(){self.confirm_close=false;}
+                });
+            });
+        }
+        if open {
+            ctx.send_viewport_cmd(ViewportCommand::Visible(true));
+            ctx.send_viewport_cmd(ViewportCommand::Minimized(false));
+            ctx.send_viewport_cmd(ViewportCommand::Focus);
+        } else if hide {
+            ctx.send_viewport_cmd(ViewportCommand::Visible(false));
         }
         if self.exiting {
             if c.active() {
@@ -142,9 +208,19 @@ impl eframe::App for App {
     }
 }
 
-fn main() -> eframe::Result {
+fn main() {
+    if let Err(e) = run() {
+        platform::error(&format!("Desktop startup failed: {e}"));
+    }
+}
+
+fn run() -> Result<(), Box<dyn std::error::Error>> {
+    let Some(instance) = Instance::claim()? else {
+        return Ok(());
+    };
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
+            .with_icon(platform::icon())
             .with_inner_size([760., 540.])
             .with_min_inner_size([480., 360.]),
         ..Default::default()
@@ -152,6 +228,7 @@ fn main() -> eframe::Result {
     eframe::run_native(
         "Old Tablet Display",
         options,
-        Box::new(|cc| Ok(Box::new(App::new(&cc.egui_ctx)))),
-    )
+        Box::new(move |cc| Ok(Box::new(App::new(&cc.egui_ctx, instance)))),
+    )?;
+    Ok(())
 }
