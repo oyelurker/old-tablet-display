@@ -2,7 +2,10 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <application android:label="${viewerName}" android:icon="@mipmap/ic_launcher"
         android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen">
+        <!-- Only the static waiting UI is drawn by Views. MediaCodec renders to
+             the separate SurfaceView surface without a UI texture copy. -->
         <activity android:name=".MainActivity" android:exported="true"
+            android:hardwareAccelerated="false"
             android:screenOrientation="sensorLandscape">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
