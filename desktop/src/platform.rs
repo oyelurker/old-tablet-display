@@ -1,4 +1,4 @@
-use eframe::egui::{Context, IconData};
+use eframe::egui::IconData;
 
 use std::sync::mpsc::{Receiver, sync_channel};
 use tray_icon::{
@@ -56,6 +56,28 @@ impl Instance {
             Ok(Some(event))
         }
     }
+    // While the graphics window is closed, keep the tray on its owning
+    // thread. Wake on a new instance or a menu message and sample status
+    // once a second so Stop remains available during reconnects.
+    pub fn wait(&self) -> windows::core::Result<bool> {
+        unsafe {
+            let result = MsgWaitForMultipleObjectsEx(
+                Some(&[self.0]),
+                1000,
+                QS_ALLINPUT,
+                MWMO_INPUTAVAILABLE,
+            );
+            if result == WAIT_FAILED {
+                return Err(windows::core::Error::from_thread());
+            }
+            let mut msg = MSG::default();
+            while PeekMessageW(&mut msg, None, 0, 0, PM_REMOVE).as_bool() {
+                let _ = TranslateMessage(&msg);
+                DispatchMessageW(&msg);
+            }
+            Ok(result == WAIT_OBJECT_0)
+        }
+    }
     pub fn requested(&self) -> bool {
         unsafe { WaitForSingleObject(self.0, 0) == WAIT_OBJECT_0 }
     }
@@ -84,7 +106,7 @@ pub struct Tray {
     active: bool,
 }
 impl Tray {
-    pub fn new(ctx: &Context) -> Result<Self, Box<dyn std::error::Error>> {
+    pub fn new() -> Result<Self, Box<dyn std::error::Error>> {
         let open = MenuItem::with_id("open", "Open", true, None);
         let start = MenuItem::with_id("start", "Start Display", true, None);
         let stop = MenuItem::with_id("stop", "Stop Display", false, None);
@@ -103,7 +125,6 @@ impl Tray {
             .with_icon(tray_icon::Icon::from_rgba(pixels.into_raw(), w, h)?)
             .build()?;
         let (tx, actions) = sync_channel(32);
-        let wake = ctx.clone();
         let clicks = tx.clone();
         TrayIconEvent::set_event_handler(Some(move |e: TrayIconEvent| {
             if matches!(
@@ -116,10 +137,8 @@ impl Tray {
             ) {
                 let _ = clicks.try_send(Command::Open);
                 wake_window();
-                wake.request_repaint();
             }
         }));
-        let wake = ctx.clone();
         MenuEvent::set_event_handler(Some(move |e: MenuEvent| {
             let command = match e.id.0.as_str() {
                 "open" => Command::Open,
@@ -130,7 +149,6 @@ impl Tray {
             };
             let _ = tx.try_send(command);
             wake_window();
-            wake.request_repaint();
         }));
         Ok(Self {
             _icon: icon,

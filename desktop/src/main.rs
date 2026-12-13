@@ -16,14 +16,13 @@ struct App {
     instance: Instance,
     tray: Option<Tray>,
     confirm_close: bool,
-    launch: bool,
+    hidden: bool,
 }
 
 impl App {
-    fn new(ctx: &egui::Context, instance: Instance) -> Self {
+    fn new(instance: Instance) -> Self {
         let control = Control::new();
-        view::appearance(ctx, control.prefs.light);
-        let tray = Tray::new(ctx)
+        let tray = Tray::new()
             .map_err(|e| {
                 platform::error(&format!(
                     "Tray unavailable: {e}. Closing the window will exit."
@@ -32,9 +31,9 @@ impl App {
             .ok();
         Self {
             instance,
-            tray,
             confirm_close: false,
-            launch: true,
+            hidden: control.prefs.start_hidden && tray.is_some(),
+            tray,
             control,
             labels: None,
             page: 0,
@@ -43,41 +42,35 @@ impl App {
     }
 }
 
-impl eframe::App for App {
-    fn update(&mut self, ctx: &egui::Context, _: &mut eframe::Frame) {
-        let c = &mut self.control;
-        c.tick(ctx);
-        let before = c.prefs.clone();
-        let mut hide = false;
+impl App {
+    fn commands(&mut self) -> bool {
         let mut open = self.instance.requested();
-        if self.launch && ctx.cumulative_frame_nr() > 0 {
-            self.launch = false;
-            hide = c.prefs.start_hidden && self.tray.is_some();
-            if c.prefs.start_stream {
-                c.start();
-            }
-        }
         if let Some(tray) = &mut self.tray {
-            tray.set_active(c.active());
             for cmd in tray.actions.try_iter() {
-                // Keep winit visibility in sync with the native wake-up, even
-                // when Start or Stop was selected from a hidden window.
-                open = true;
                 match cmd {
-                    Command::Open => {}
-                    Command::Start if !self.exiting => c.start(),
-                    Command::Stop => c.stop(),
+                    Command::Open => open = true,
+                    Command::Start if !self.exiting => self.control.start(),
+                    Command::Stop => self.control.stop(),
                     Command::Exit => self.exiting = true,
                     _ => {}
                 }
             }
+            tray.set_active(self.control.active());
         }
+        open
+    }
+    fn update(&mut self, ctx: &egui::Context) {
+        let open = self.commands();
+        let c = &mut self.control;
+        c.tick(ctx);
+        let before = c.prefs.clone();
+        let mut hide = false;
         if !self.exiting && ctx.input(|i| i.viewport().close_requested()) {
             if self.tray.is_some() && c.prefs.close_to_tray {
-                ctx.send_viewport_cmd(ViewportCommand::CancelClose);
                 if c.prefs.explained_tray {
                     hide = true;
                 } else {
+                    ctx.send_viewport_cmd(ViewportCommand::CancelClose);
                     self.confirm_close = true;
                 }
             } else {
@@ -97,11 +90,18 @@ impl eframe::App for App {
             });
         }
         if open {
+            self.hidden = false;
             ctx.send_viewport_cmd(ViewportCommand::Visible(true));
             ctx.send_viewport_cmd(ViewportCommand::Minimized(false));
             ctx.send_viewport_cmd(ViewportCommand::Focus);
         } else if hide {
-            ctx.send_viewport_cmd(ViewportCommand::Visible(false));
+            self.hidden = true;
+            self.labels = None;
+            if c.prefs != before {
+                c.changed();
+            }
+            c.save();
+            ctx.send_viewport_cmd(ViewportCommand::Close);
         }
         if self.exiting {
             if c.active() {
@@ -111,6 +111,9 @@ impl eframe::App for App {
                 ctx.send_viewport_cmd(ViewportCommand::Close);
                 return;
             }
+        }
+        if self.hidden && !self.exiting {
+            return;
         }
         let mut identify = false;
         let active = c.active();
@@ -221,28 +224,64 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let Some(instance) = Instance::claim()? else {
         return Ok(());
     };
-    let mut options = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default()
-            .with_icon(platform::icon())
-            .with_inner_size([760., 540.])
-            .with_min_inner_size([480., 360.]),
-        ..Default::default()
-    };
-    // This control window never uploads the display stream to the UI GPU.
-    // Prefer small DX12 allocation blocks over throughput-oriented heaps.
-    options.wgpu_options.desired_maximum_frame_latency = Some(1);
-    if let eframe::egui_wgpu::WgpuSetup::CreateNew(setup) = &mut options.wgpu_options.wgpu_setup {
-        let descriptor = setup.device_descriptor.clone();
-        setup.device_descriptor = std::sync::Arc::new(move |adapter| {
-            let mut device = descriptor(adapter);
-            device.memory_hints = wgpu::MemoryHints::MemoryUsage;
-            device
-        });
+    let app = std::rc::Rc::new(std::cell::RefCell::new(App::new(instance)));
+    if app.borrow().control.prefs.start_stream {
+        app.borrow_mut().control.start();
     }
-    eframe::run_native(
-        "Old Tablet Display",
-        options,
-        Box::new(move |cc| Ok(Box::new(App::new(&cc.egui_ctx, instance)))),
-    )?;
+    loop {
+        {
+            let mut app = app.borrow_mut();
+            if app.exiting {
+                break;
+            }
+            if app.hidden {
+                let requested = app.instance.wait()?;
+                app.control.drain();
+                if app.commands() || requested {
+                    app.hidden = false;
+                }
+                continue;
+            }
+        }
+        let state = app.clone();
+        let mut options = eframe::NativeOptions {
+            viewport: egui::ViewportBuilder::default()
+                .with_icon(platform::icon())
+                .with_inner_size([760., 540.])
+                .with_min_inner_size([480., 360.]),
+            ..Default::default()
+        };
+        // This control window never uploads the display stream to the UI GPU.
+        // Prefer small DX12 allocation blocks over throughput-oriented heaps.
+        options.wgpu_options.desired_maximum_frame_latency = Some(1);
+        if let eframe::egui_wgpu::WgpuSetup::CreateNew(setup) = &mut options.wgpu_options.wgpu_setup
+        {
+            let descriptor = setup.device_descriptor.clone();
+            setup.device_descriptor = std::sync::Arc::new(move |adapter| {
+                let mut device = descriptor(adapter);
+                device.memory_hints = wgpu::MemoryHints::MemoryUsage;
+                device
+            });
+        }
+        eframe::run_native(
+            "Old Tablet Display",
+            options,
+            Box::new(move |cc| {
+                view::appearance(&cc.egui_ctx, state.borrow().control.prefs.light);
+                Ok(Box::new(Window(state)))
+            }),
+        )?;
+        if !app.borrow().hidden {
+            break;
+        }
+    }
     Ok(())
+}
+
+// The engine and notification icon outlive the graphics surface.
+struct Window(std::rc::Rc<std::cell::RefCell<App>>);
+impl eframe::App for Window {
+    fn update(&mut self, ctx: &egui::Context, _: &mut eframe::Frame) {
+        self.0.borrow_mut().update(ctx);
+    }
 }

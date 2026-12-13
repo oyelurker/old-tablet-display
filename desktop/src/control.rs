@@ -178,6 +178,9 @@ impl Control {
                 ctx.request_repaint();
             });
         }
+        self.drain();
+    }
+    pub fn drain(&mut self) {
         let view = self.engine.snapshot();
         if view.status != self.view.status {
             self.refresh();
