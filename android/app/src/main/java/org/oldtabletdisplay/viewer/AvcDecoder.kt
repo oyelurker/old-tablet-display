@@ -14,6 +14,7 @@ class AvcDecoder(
     data: ByteArray,
     size: Int,
     resize: (Int, Int) -> Unit,
+    firstFrame: () -> Unit,
     abort: () -> Unit
 ) {
     private val codec: MediaCodec
@@ -51,10 +52,17 @@ class AvcDecoder(
         // Drain independently so a static desktop's last frame still gets displayed.
         renderer = thread(name = "AVC output") {
             val info = MediaCodec.BufferInfo()
+            var first = true
             try {
                 while (running) {
                     val index = codec.dequeueOutputBuffer(info, 20_000)
-                    if (index >= 0) codec.releaseOutputBuffer(index, true)
+                    if (index >= 0) {
+                        codec.releaseOutputBuffer(index, true)
+                        if (first) {
+                            first = false
+                            firstFrame()
+                        }
+                    }
                 }
             } catch (failure: Exception) {
                 if (running) {

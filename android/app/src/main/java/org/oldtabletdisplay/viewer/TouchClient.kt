@@ -5,11 +5,14 @@ import android.view.View
 import java.io.IOException
 import java.net.InetSocketAddress
 import java.net.Socket
+import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.thread
+import kotlin.concurrent.withLock
 import kotlin.math.roundToInt
 
 class TouchClient {
-    private val lock = Object()
+    private val lock = ReentrantLock()
+    private val ready = lock.newCondition()
     private val queue = LongArray(32)
     private var head = 0
     private var count = 0
@@ -25,7 +28,7 @@ class TouchClient {
     private fun normalize(value: Float, size: Int): Int =
         (value * 65535f / maxOf(1, size - 1)).roundToInt().coerceIn(0, 65535)
 
-    fun onTouch(view: View, event: MotionEvent): Boolean = synchronized(lock) {
+    fun onTouch(view: View, event: MotionEvent): Boolean = lock.withLock {
         if (!connected) return false
         val action = when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
@@ -68,7 +71,7 @@ class TouchClient {
                 (action.toLong() shl 40) or (x.toLong() shl 16) or y.toLong()
         }
         count++
-        lock.notifyAll()
+        ready.signal()
     }
 
     fun stop() {
@@ -77,16 +80,17 @@ class TouchClient {
         socket?.close()
     }
 
-    private fun disconnect() = synchronized(lock) {
+    private fun disconnect() = lock.withLock {
         connected = false
         count = 0
         pointer = -1
-        lock.notifyAll()
+        ready.signal()
     }
 
     private fun run() {
         val packet = ByteArray(6)
         val address = InetSocketAddress("127.0.0.1", 7001)
+        val retry = RetryDelay()
         while (!stopped) {
             try {
                 Socket().use { current ->
@@ -94,23 +98,24 @@ class TouchClient {
                     if (stopped) return
                     current.tcpNoDelay = true
                     current.connect(address, 1500)
+                    retry.reset()
                     val output = current.getOutputStream()
-                    synchronized(lock) { connected = !stopped }
+                    lock.withLock { connected = !stopped }
                     // Detect EOF even while idle, before the next tap.
                     thread(name = "Touch EOF") {
                         try {
                             current.getInputStream().read()
                         } catch (_: IOException) {
                         } finally {
-                            synchronized(lock) {
+                            lock.withLock {
                                 if (socket === current) disconnect()
                             }
                             current.close()
                         }
                     }
                     while (true) {
-                        val value = synchronized(lock) {
-                            while (connected && count == 0) lock.wait()
+                        val value = lock.withLock {
+                            while (connected && count == 0) ready.await()
                             if (!connected) return@use
                             val next = queue[head]
                             head = (head + 1) % queue.size
@@ -127,7 +132,7 @@ class TouchClient {
                 socket = null
                 disconnect()
             }
-            if (!stopped) Thread.sleep(500)
+            if (!stopped) retry.pause()
         }
     }
 }

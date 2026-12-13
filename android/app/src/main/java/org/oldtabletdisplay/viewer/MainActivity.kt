@@ -1,16 +1,21 @@
 package org.oldtabletdisplay.viewer
 
 import android.app.Activity
+import android.graphics.Color
 import android.os.Bundle
+import android.view.Gravity
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.View
 import android.view.WindowManager
+import android.widget.FrameLayout
+import android.widget.TextView
 import java.util.concurrent.Executors
 
 class MainActivity : Activity(), SurfaceHolder.Callback {
     private val worker = Executors.newSingleThreadExecutor()
     private lateinit var view: SurfaceView
+    private lateinit var waiting: TextView
     private var client: StreamClient? = null
 
     override fun onCreate(state: Bundle?) {
@@ -20,9 +25,18 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         view.holder.addCallback(this)
         // The centered SurfaceView is the rendered rectangle. Bars belong to its parent.
         view.setOnTouchListener { surface, event ->
-            client?.touch?.onTouch(surface, event) ?: false
+            waiting.visibility == View.GONE && client?.touch?.onTouch(surface, event) == true
         }
-        setContentView(view)
+        waiting = TextView(this).apply {
+            text = "Waiting for USB host..."
+            gravity = Gravity.CENTER
+            setTextColor(Color.LTGRAY)
+            setBackgroundColor(Color.BLACK)
+        }
+        setContentView(FrameLayout(this).apply {
+            addView(view)
+            addView(waiting)
+        })
     }
 
     @Suppress("DEPRECATION")
@@ -34,12 +48,17 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
     }
 
     override fun surfaceCreated(holder: SurfaceHolder) {
-        val next = StreamClient(holder.surface) { width, height ->
+        waiting.visibility = View.VISIBLE
+        val next = StreamClient(holder.surface, { source, streaming ->
+            view.post {
+                if (client === source) waiting.visibility = if (streaming) View.GONE else View.VISIBLE
+            }
+        }) { width, height ->
             view.post {
                 val parent = view.parent as? View ?: return@post
                 val scale = minOf(parent.width.toFloat() / width, parent.height.toFloat() / height)
-                view.layoutParams = android.widget.FrameLayout.LayoutParams(
-                    (scale * width).toInt(), (scale * height).toInt(), android.view.Gravity.CENTER
+                view.layoutParams = FrameLayout.LayoutParams(
+                    (scale * width).toInt(), (scale * height).toInt(), Gravity.CENTER
                 )
             }
         }
