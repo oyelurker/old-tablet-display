@@ -100,6 +100,7 @@ pub struct Statistics {
 }
 #[derive(Clone, Debug, Default)]
 pub struct Snapshot {
+    pub usb_serial: Option<String>,
     pub session: u64,
     pub status: Status,
     pub display: Option<Monitor>,
@@ -197,6 +198,9 @@ impl Session {
     pub fn encoder(&self, name: &'static str) {
         self.log(format!("Using {name} encoder"));
         self.update(|s| s.view.encoder = Some(name))
+    }
+    pub fn selected_usb(&self, id: Option<String>) {
+        self.update(|s| s.view.usb_serial = id)
     }
     pub fn usb(&self, status: Status) {
         self.update(|s| {

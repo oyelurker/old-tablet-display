@@ -54,6 +54,83 @@ impl Adb {
     pub fn devices(&self) -> io::Result<Vec<Device>> {
         self.list(&Session::default())
     }
+
+    pub fn viewer_version(&self, id: &str) -> io::Result<Option<u64>> {
+        let session = Session::default();
+        let path = self.run(
+            &session,
+            &[
+                "-s",
+                id,
+                "shell",
+                "pm",
+                "list",
+                "packages",
+                "org.oldtabletdisplay.viewer",
+            ],
+        )?;
+        if !path
+            .lines()
+            .any(|l| l.trim() == "package:org.oldtabletdisplay.viewer")
+        {
+            if path.lines().all(|l| l.starts_with("package:")) {
+                return Ok(None);
+            }
+            return Err(io::Error::other("Package manager unavailable"));
+        }
+        let info = self.run(
+            &session,
+            &[
+                "-s",
+                id,
+                "shell",
+                "dumpsys",
+                "package",
+                "org.oldtabletdisplay.viewer",
+            ],
+        )?;
+        parse_version(&info).map(Some)
+    }
+    pub fn open_viewer(&self, id: &str) -> io::Result<()> {
+        let result = self.run(
+            &Session::default(),
+            &[
+                "-s",
+                id,
+                "shell",
+                "am",
+                "start",
+                "-n",
+                "org.oldtabletdisplay.viewer/.MainActivity",
+            ],
+        )?;
+        if result.contains("Error") || result.contains("Exception") {
+            return Err(io::Error::other(
+                "Unlock the tablet and open Old Tablet Display manually.",
+            ));
+        }
+        Ok(())
+    }
+    pub fn install_viewer(&self, id: &str) -> io::Result<()> {
+        let apk = std::env::current_exe()?
+            .with_file_name("tools")
+            .join("viewer.apk");
+        let path = apk.to_str().filter(|_| apk.is_file()).ok_or_else(|| {
+            io::Error::other("Missing tools/viewer.apk. Run desktop/stage.py again.")
+        })?;
+        let result = self.run(&Session::default(), &["-s", id, "install", "-r", path]);
+        if result
+            .as_ref()
+            .is_ok_and(|s| s.lines().any(|line| line.trim() == "Success"))
+        {
+            return Ok(());
+        }
+        let msg = match result {
+            Ok(s) => s,
+            Err(e) => e.to_string(),
+        };
+        Err(io::Error::other(install_hint(&msg)))
+    }
     fn list(&self, s: &Session) -> io::Result<Vec<Device>> {
         Ok(parse_devices(&self.run(s, &["devices"])?))
     }
@@ -83,12 +160,17 @@ impl Adb {
         }
         let out = drain(child.stdout.take().unwrap());
         let err = drain(child.stderr.take().unwrap());
+        let timeout = if args.get(2) == Some(&"install") {
+            90
+        } else {
+            8
+        };
         let start = Instant::now();
         loop {
             match child.try_wait() {
                 Ok(Some(_)) => break,
                 Ok(None)
-                    if start.elapsed() < Duration::from_secs(8)
+                    if start.elapsed() < Duration::from_secs(timeout)
                         && !session.wait(Duration::from_millis(40)) =>
                 {
                     continue;
@@ -113,6 +195,27 @@ impl Adb {
             return Err(io::Error::other(format!("{out} {err}")));
         }
         Ok(out)
+    }
+}
+
+fn parse_version(info: &str) -> io::Result<u64> {
+    info.split_whitespace()
+        .find_map(|s| s.strip_prefix("versionCode=")?.parse().ok())
+        .ok_or_else(|| io::Error::other("Cannot read viewer version"))
+}
+
+fn install_hint(msg: &str) -> &'static str {
+    if msg.contains("UPDATE_INCOMPATIBLE")
+        || msg.contains("signatures")
+        || msg.contains("INCONSISTENT_CERTIFICATES")
+    {
+        "Signing key mismatch. Use a viewer signed with the existing key. No app or data was removed."
+    } else if msg.contains("VERSION_DOWNGRADE") {
+        "A newer viewer is installed. Refresh and open it."
+    } else if msg.contains("INSUFFICIENT_STORAGE") {
+        "Free storage on the tablet and try again."
+    } else {
+        "Installation could not be confirmed. Unlock the tablet, allow USB installation, then refresh."
     }
 }
 
@@ -209,6 +312,7 @@ pub fn watch(session: Session, adb: Adb, mut serial: Option<String>) {
             break;
         }
         if previous != Some(status) {
+            session.selected_usb(serial.clone());
             session.usb(status);
             session.log(format!("USB: {status:?}"));
             previous = Some(status);
@@ -274,6 +378,14 @@ mod tests {
         })
         .unwrap();
         assert_eq!(owned, [false, false]);
+    }
+    #[test]
+    fn package_version_and_conflict() {
+        assert_eq!(parse_version("  versionCode=12 minSdk=21").unwrap(), 12);
+        assert!(parse_version("unknown package").is_err());
+        assert!(
+            install_hint("Failure [INSTALL_FAILED_UPDATE_INCOMPATIBLE]").contains("Signing key")
+        );
     }
     #[test]
     fn protect_changed_mapping() {
