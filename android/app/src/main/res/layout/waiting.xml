@@ -1,0 +1,24 @@
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:fillViewport="true" android:background="@drawable/waiting_background">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical" android:gravity="center" android:padding="24dp">
+        <ImageView android:layout_width="96dp" android:layout_height="96dp"
+            android:importantForAccessibility="no" android:src="@drawable/display_mark"/>
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:gravity="center" android:layout_marginTop="12dp" android:textColor="#F3F6FF"
+            android:fontFamily="sans-serif-medium" android:textSize="28sp" android:text="@string/waiting_title"/>
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:gravity="center" android:layout_marginTop="8dp" android:textColor="#D6DEEE"
+            android:textSize="16sp" android:text="@string/waiting_hint"/>
+        <Button android:id="@+id/help" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:layout_marginTop="24dp" android:minHeight="48dp" android:paddingLeft="24dp"
+            android:paddingRight="24dp" android:text="@string/show_help" android:textSize="16sp"
+            android:textAllCaps="false" android:textColor="#86EEFF" android:background="@drawable/help_button"/>
+        <TextView android:id="@+id/instructions" android:layout_width="wrap_content"
+            android:layout_height="wrap_content" android:layout_marginTop="16dp"
+            android:maxWidth="480dp" android:visibility="gone" android:gravity="center"
+            android:accessibilityLiveRegion="polite" android:textSize="16sp"
+            android:textColor="#D6DEEE" android:text="@string/instructions"/>
+    </LinearLayout>
+</ScrollView>
