@@ -8,6 +8,9 @@ android {
     compileSdk = 36
     defaultConfig {
         applicationId = "org.oldtabletdisplay.viewer"
+        val preview = providers.gradleProperty("designPreview").isPresent
+        if (preview) applicationIdSuffix = ".preview"
+        manifestPlaceholders["viewerName"] = if (preview) "Display Preview" else "Old Tablet Display"
         minSdk = 21
         targetSdk = 36
         versionCode = 1
