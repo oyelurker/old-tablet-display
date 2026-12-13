@@ -101,7 +101,11 @@ pub fn displays() -> Result<Vec<Monitor>> {
         .map_err(Into::into)
 }
 
-pub fn discover(request: Option<u32>, session: &crate::Session) -> Result<Output> {
+pub fn discover(
+    request: Option<u32>,
+    exact: Option<u32>,
+    session: &crate::Session,
+) -> Result<Output> {
     let mut outputs = enumerate()?;
     let monitors: Vec<_> = outputs.iter().map(|o| o.monitor).collect();
     for (i, m) in monitors.iter().enumerate() {
@@ -117,7 +121,13 @@ pub fn discover(request: Option<u32>, session: &crate::Session) -> Result<Output
             if m.primary() { " primary" } else { "" }
         ));
     }
-    let index = select(&monitors, request)?;
+    let index = match exact {
+        Some(n) => monitors
+            .iter()
+            .position(|m| m.number == n)
+            .ok_or_else(|| format!("DISPLAY{n} is no longer active"))?,
+        None => select(&monitors, request)?,
+    };
     session.log(format!(
         "Selected [{}] DISPLAY{}",
         index + 1,
@@ -269,10 +279,10 @@ mod tests {
     #[ignore = "requires an interactive Windows desktop"]
     fn desktop_discovery() -> Result<()> {
         crate::display::set_thread_dpi_awareness()?;
-        let selected = discover(None, &crate::Session::default())?.monitor;
+        let selected = discover(None, None, &crate::Session::default())?.monitor;
         let index = if selected.primary() { 1 } else { 2 };
         assert_eq!(
-            discover(Some(index), &crate::Session::default())?
+            discover(Some(index), None, &crate::Session::default())?
                 .monitor
                 .number,
             selected.number

@@ -1,0 +1,21 @@
+[package]
+name = "tablet-display-desktop"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+
+[dependencies]
+old-tablet-display = { path = "../host" }
+eframe = { version = "0.33", default-features = false, features = ["wgpu", "default_fonts", "accesskit"] }
+wgpu = { version = "27", default-features = false, features = ["dx12"] }
+image = { version = "0.25", default-features = false, features = ["ico"] }
+tray-icon = { version = "0.21", default-features = false }
+serde = { version = "1", features = ["derive"] }
+toml = "0.9"
+windows = { version = "=0.62.2", features = ["Win32_System_Threading", "Win32_Security", "Win32_UI_WindowsAndMessaging"] }
+
+[build-dependencies]
+winresource = "0.1"
+
+[profile.dev]
+debug = 0

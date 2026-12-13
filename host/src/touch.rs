@@ -13,6 +13,7 @@ struct State {
     session: crate::Session,
     bounds: Option<RECT>,
     pressed: bool,
+    disabled: bool,
 }
 
 #[derive(Default, Clone)]
@@ -26,6 +27,13 @@ impl Target {
             session: session.clone(),
             ..Default::default()
         })))
+    }
+    pub fn set_enabled(&self, enabled: bool) {
+        let mut state = self.0.lock().unwrap();
+        state.disabled = !enabled;
+        if !enabled {
+            state.release();
+        }
     }
     pub fn activate(&self, bounds: RECT) -> Active<'_> {
         self.0.lock().unwrap().bounds = Some(bounds);
@@ -96,7 +104,7 @@ impl State {
 
     fn packet(&mut self, [action, pointer, xh, xl, yh, yl]: [u8; 6]) -> io::Result<()> {
         let Some(r) = self.bounds else { return Ok(()) };
-        if pointer != 0 {
+        if self.disabled || pointer != 0 {
             return Ok(());
         }
         let button = match action {

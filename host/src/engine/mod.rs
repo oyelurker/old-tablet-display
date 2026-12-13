@@ -14,8 +14,14 @@ use std::{
 
 #[derive(Clone, Debug)]
 pub struct Config {
+    /// Legacy CLI index (with DISPLAY number fallback).
     pub monitor: Option<u32>,
+    /// Exact Windows DISPLAY number. Never fall back to a different screen.
+    pub display_number: Option<u32>,
+    /// Preset cap evaluated after Windows has applied the display topology.
+    pub max_long_edge: Option<usize>,
     pub skip_adb: bool,
+    pub touch_enabled: bool,
     pub auto_display: bool,
     pub software: bool,
     pub width: Option<usize>,
@@ -26,7 +32,10 @@ impl Default for Config {
     fn default() -> Self {
         Self {
             monitor: None,
+            display_number: None,
+            max_long_edge: None,
             skip_adb: false,
+            touch_enabled: true,
             auto_display: false,
             software: false,
             width: None,
@@ -40,7 +49,15 @@ impl Default for Config {
 }
 impl Config {
     pub fn validate(&self) -> Result<()> {
-        if self.monitor == Some(0) {
+        if self.monitor.is_some() && self.display_number.is_some() {
+            return Err("choose one display selector".into());
+        }
+        if let Some(limit) = self.max_long_edge
+            && (!(2..=16384).contains(&limit) || self.width.is_some() || self.height.is_some())
+        {
+            return Err("invalid preset dimensions".into());
+        }
+        if self.monitor == Some(0) || self.display_number == Some(0) {
             return Err("monitor numbers start at 1".into());
         }
         if [self.width, self.height]
@@ -85,6 +102,7 @@ pub struct Snapshot {
     pub touch_connected: bool,
     pub encoder: Option<&'static str>,
     pub stats: Statistics,
+    pub output_size: Option<(usize, usize)>,
     pub error: Option<String>,
 }
 #[derive(Clone, Debug)]
@@ -191,6 +209,7 @@ impl Session {
     }
     fn disconnected(&self) {
         self.update(|s| {
+            s.view.output_size = None;
             s.view.stats = Statistics::default();
             s.view.encoder = None;
             if !s.cancelled {
@@ -209,6 +228,7 @@ impl Session {
 pub struct Engine {
     session: Session,
     worker: Option<JoinHandle<()>>,
+    input: Option<crate::touch::Target>,
 }
 impl Engine {
     /// Bounded, best-effort notifications. Refresh snapshot after lag and filter by session ID.
@@ -242,11 +262,14 @@ impl Engine {
             s.view.status = Status::CheckingPrerequisites
         });
         self.session = session.clone();
+        let input = crate::touch::Target::new(&session);
+        input.set_enabled(config.touch_enabled);
+        self.input = Some(input.clone());
         let worker = thread::Builder::new()
             .name("display engine".into())
             .spawn(move || {
                 match std::panic::catch_unwind(|| {
-                    worker::run(&session, config, ports).map_err(|e| e.to_string())
+                    worker::run(&session, config, ports, input).map_err(|e| e.to_string())
                 }) {
                     Ok(Ok(())) => {}
                     Ok(Err(e)) => session.failure(e),
@@ -261,6 +284,7 @@ impl Engine {
                     };
                     s.view.encoder = None;
                     s.view.touch_connected = false;
+                    s.view.output_size = None;
                     s.view.stats = Statistics::default();
                 });
             });
@@ -276,12 +300,19 @@ impl Engine {
         }
         Ok(id)
     }
+    /// Disable injection immediately, including releasing a held button.
+    pub fn set_touch_enabled(&self, enabled: bool) {
+        if let Some(input) = &self.input {
+            input.set_enabled(enabled);
+        }
+    }
     pub fn request_stop(&self) {
         if self.running() && !self.session.stopped() {
             self.session.cancel()
         }
     }
     fn join(&mut self) -> Result<()> {
+        self.input = None;
         if let Some(h) = self.worker.take() {
             h.join().map_err(|_| "engine worker panicked")?;
         }

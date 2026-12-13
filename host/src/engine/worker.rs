@@ -50,7 +50,12 @@ impl Drop for Workers<'_> {
     }
 }
 
-pub(super) fn run(session: &Session, mut options: Config, ports: [u16; 2]) -> Result<()> {
+pub(super) fn run(
+    session: &Session,
+    mut options: Config,
+    ports: [u16; 2],
+    target: touch::Target,
+) -> Result<()> {
     if session.stopped() {
         return Ok(());
     }
@@ -72,7 +77,7 @@ pub(super) fn run(session: &Session, mut options: Config, ports: [u16; 2]) -> Re
     if session.stopped() {
         return Ok(());
     }
-    capture::discover(options.monitor, session)
+    capture::discover(options.monitor, options.display_number, session)
         .map_err(|e| format!("Cannot select a display: {e}"))?;
     let media = unsafe {
         CoInitializeEx(None, COINIT_MULTITHREADED).ok()?;
@@ -86,7 +91,6 @@ pub(super) fn run(session: &Session, mut options: Config, ports: [u16; 2]) -> Re
         session,
         handles: Vec::new(),
     };
-    let target = touch::Target::new(session);
     let input = target.clone();
     let (ready, startup) = std::sync::mpsc::sync_channel(1);
     workers.spawn("touch listener", move |s| {
@@ -159,8 +163,19 @@ fn stream(
     socket.set_read_timeout(Some(Duration::from_millis(1)))?;
     let probe = socket.try_clone()?;
     let mut tx = transport::Sender::new(socket)?;
-    let mut source = capture::Capture::open(capture::discover(options.monitor, session)?)?;
-    let mut frame = frame::Frame::new(&source.surface, options.width, options.height)?;
+    let mut source = capture::Capture::open(capture::discover(
+        options.monitor,
+        options.display_number,
+        session,
+    )?)?;
+    let (width, height) = if let Some(limit) = options.max_long_edge {
+        let (w, h) = source.surface.dimensions();
+        capped_size(w, h, limit)
+    } else {
+        (options.width, options.height)
+    };
+    let mut frame = frame::Frame::new(&source.surface, width, height)?;
+    session.update(|s| s.view.output_size = Some((frame.width, frame.height)));
     let rate = options.rate;
     session.log(format!(
         "Encoding {}x{} at {} Mbps, up to {} fps",
@@ -227,4 +242,22 @@ fn stream(
         session.wait(interval.saturating_sub(start.elapsed()));
     }
     Ok(())
+}
+
+fn capped_size(w: usize, h: usize, limit: usize) -> (Option<usize>, Option<usize>) {
+    let edge = w.max(h);
+    let scale = |n: usize| ((n * limit.min(edge) / edge) & !1).max(2);
+    (Some(scale(w)), Some(scale(h)))
+}
+
+#[test]
+fn presets_scale_without_upscaling() {
+    for (w, h, cap, x, y) in [
+        (1920, 1200, 1440, 1440, 900),
+        (1920, 1200, 1280, 1280, 800),
+        (1080, 1920, 1440, 810, 1440),
+        (1281, 721, 1440, 1280, 720),
+    ] {
+        assert_eq!(capped_size(w, h, cap), (Some(x), Some(y)));
+    }
 }

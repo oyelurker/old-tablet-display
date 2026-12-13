@@ -7,7 +7,7 @@ pub struct Surface {
 }
 
 impl Surface {
-    fn dimensions(&self) -> (usize, usize) {
+    pub(crate) fn dimensions(&self) -> (usize, usize) {
         if matches!(self.rotation, 2 | 4) {
             (self.height, self.width)
         } else {

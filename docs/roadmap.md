@@ -98,10 +98,12 @@ Work down the table in order, or follow the prerequisites for independent work. 
 <a id="4c"></a>
 ### 4C · Ship a working Windows control window and tray
 
-- [ ] Build a resizable single-instance desktop app with a starting size around 760×540 logical pixels. Use the existing Phase 3 ADB and driver setup for this milestone. Keep the release GUI console-free.
-- [ ] Show the selected device, connection state, display, quality, automatic display toggle and one primary Start/Stop button. Show touch and encoder status. Distinguish measured FPS and bitrate from configured limits, especially on a static desktop.
-- [ ] Offer display identification, touch enablement, hardware encoding preference, custom quality, theme, launch preferences and diagnostics. Persist choices and revalidate saved devices and displays at startup.
-- [ ] Route tray commands through the UI event loop. Support Open, Start, Stop and Exit. Explain close-to-tray behavior on first use. Wake a hidden window on tray activation or a second launch. Keep Exit available while disconnected.
+**In progress.** The [desktop preview](../README.md#windows-desktop-preview) runs on the existing Phase 3 setup. Keep one authorized tablet connected. The app discovers it again on launch. Multiple-device selection belongs to 4D.
+
+- [x] Build a resizable single-instance desktop app with a starting size around 760×540 logical pixels. Use the existing Phase 3 ADB and driver setup for this milestone. Keep the release GUI console-free.
+- [x] Show the selected device, connection state, display, quality, automatic display toggle and one primary Start/Stop button. Show touch and encoder status. Distinguish measured FPS and bitrate from configured limits, especially on a static desktop.
+- [x] Offer display identification, touch enablement, hardware encoding preference, custom quality, theme, launch preferences and diagnostics. Persist choices and revalidate saved devices and displays at startup.
+- [x] Route tray commands through the UI event loop. Support Open, Start, Stop and Exit. Explain close-to-tray behavior on first use. Wake a hidden window on tray activation or a second launch. Keep Exit available while disconnected.
 - [ ] Use a status-driven interface with a specific recovery action for each failure. Keep the GUI responsive while the engine starts, stops or retries.
 
 | Preset | Example output on the test tablet | Target bitrate | Maximum FPS |
@@ -114,6 +116,23 @@ Work down the table in order, or follow the prerequisites for independent work. 
 Scale presets to the source aspect ratio and use even dimensions. Keep automatic display switching opt-in. Until 4E, explain that the existing PC-screen-only cleanup affects all secondary monitors.
 
 **Verify** each preset, monitor selection, settings persistence, minimize/restore, second launch, USB replug, repeated Start/Stop and Exit from the tray. Check keyboard navigation, Narrator and mixed-DPI monitors. Compare GUI performance with the CLI baseline.
+
+#### Preview checks
+
+- On the SM-T515, the release app streamed a moving test bar from the explicitly selected extended output `DISPLAY21`. All four presets connected video and touch with hardware encoding. The three fixed profiles matched the table. Custom used 960×600 at 6 Mbps with a 25 FPS limit.
+- On High, the test bar returned after a physical USB replug in the same session. Both channels reconnected. One sample took 4.46 seconds from ADB authorization to the first frame, excluding USB enumeration. These live checks preceded the final tray and styling changes.
+- With USB disconnected, the updated release passed minimize and restore, close to tray, reopening via second launch, Start and Stop, starting while hidden, reopening during a session and tray Exit while waiting for USB. Exit returned zero and released ports 7000 and 7001.
+- All 17 host tests and three desktop tests passed, including profile validation, settings round-trip and Tab/Space operation of the switches in both themes.
+
+Idle samples while waiting for USB used a three-second warm-up and eight seconds of CPU measurement across all logical processors. Working set was sampled at the end.
+
+| Windows host | CPU | Working set |
+| --- | ---: | ---: |
+| Phase 4A CLI | 0.125% | 11.05 MiB |
+| Desktop visible, opaque | 0.225% | 158.51 MiB |
+| Desktop hidden in tray | 0.150% | 36.94 MiB |
+
+**Remaining checks.** The visible window exceeds the 100 MB additional memory budget by using 147.46 MiB above the CLI. Profile the renderer and repeat the comparison under streaming load. Verify full keyboard navigation, Narrator and mixed-DPI transitions on Windows. Keep native transparency disabled pending the [performance checks](#performance).
 
 <a id="4d"></a>
 ### 4D · Manage ADB and guide tablet setup
