@@ -22,9 +22,9 @@ def stage(cache, target):
     apk = ROOT.parent / "android/app/build/outputs/apk/debug/app-debug.apk"
     metadata = json.loads(apk.with_name("output-metadata.json").read_bytes())
     if (metadata["applicationId"] != "org.oldtabletdisplay.viewer"
-            or metadata["elements"][0]["versionCode"] != 1
+            or metadata["elements"][0]["versionCode"] != 2
             or metadata["elements"][0]["outputFile"] != apk.name):
-        raise ValueError("Build the regular version 1 debug viewer without -PdesignPreview")
+        raise ValueError("Build the regular version 2 debug viewer without -PdesignPreview")
     cache.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=cache) as temp:
         work = Path(temp)
