@@ -1,0 +1,152 @@
+{
+  "mingw-w64-ucrt-x86_64-android-tools-37.0.0-2-any.pkg.tar.zst": {
+    "sha256": "cba2e7ea759c7ac2bd537cad771c945d6a28b1cecd18098817c6178de7e039e0",
+    "licenses": [
+      "spdx:Apache-2.0"
+    ],
+    "files": {
+      "ucrt64/bin/AdbWinApi.dll": "9eb20216146eb99386d990308ad1306b3a9296b625eff6357616b820ab97fa89",
+      "ucrt64/bin/AdbWinUsbApi.dll": "4bd9db00ca6001a8e123c5ee139607af1ac818568ed222107e95b1715d82cbfb",
+      "ucrt64/bin/adb.exe": "fad80deda52c52c6be06ce0623d049f3db28317d4fdfcf060ace599195bf375f",
+      "ucrt64/share/licenses/android-tools/LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+    }
+  },
+  "mingw-w64-ucrt-x86_64-libgcc-16.2.0-7-any.pkg.tar.zst": {
+    "sha256": "bc0ae31c582e0847964b4c8c4b55bb2404a9b7ddce7ebf0b176b6693b76e0c62",
+    "licenses": [
+      "spdx:GPL-3.0-or-later WITH GCC-exception-3.1 AND GFDL-1.3-or-later"
+    ],
+    "files": {
+      "ucrt64/bin/libgcc_s_seh-1.dll": "44f6318f96eb2aaf6e90400bb1178ab6d55b01ae2cf24846d6b30d96e87e89dd",
+      "ucrt64/share/licenses/libgcc/COPYING.RUNTIME": "9d6b43ce4d8de0c878bf16b54d8e7a10d9bd42b75178153e3af6a815bdc90f74",
+      "ucrt64/share/licenses/libgcc/COPYING3": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903"
+    }
+  },
+  "mingw-w64-ucrt-x86_64-libstdc++-16.2.0-7-any.pkg.tar.zst": {
+    "sha256": "4dd4b216b0e92ffa160127dd50620372609e98cb219ff1c5dcb9b3fbfe153253",
+    "licenses": [
+      "spdx:GPL-3.0-or-later WITH GCC-exception-3.1 AND GFDL-1.3-or-later"
+    ],
+    "files": {
+      "ucrt64/bin/libstdc++-6.dll": "098e4964e3c8179847f7a1c313d2e8020ca12df3f1d18878a417a8f54d41505a",
+      "ucrt64/share/licenses/libstdc++/COPYING.RUNTIME": "9d6b43ce4d8de0c878bf16b54d8e7a10d9bd42b75178153e3af6a815bdc90f74",
+      "ucrt64/share/licenses/libstdc++/COPYING3": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903"
+    }
+  },
+  "mingw-w64-ucrt-x86_64-libwinpthread-14.0.0.r777.g38da246f8-2-any.pkg.tar.zst": {
+    "sha256": "521ff237e112e56378d0a29457e88dabdccc1d8d1718d26cd813ab22e25ea875",
+    "licenses": [
+      "spdx:MIT AND BSD-3-Clause"
+    ],
+    "files": {
+      "ucrt64/bin/libwinpthread-1.dll": "8aea76a1541fa76faf73b2c44eeb718dacd988d05c5c6970761a5c4ef94b776c",
+      "ucrt64/share/licenses/libwinpthread/COPYING": "63263614cdd29f2f93cba85e992f041b31f9fc7b4033692f31269489a8a1b177"
+    }
+  },
+  "mingw-w64-ucrt-x86_64-brotli-1.2.1-1-any.pkg.tar.zst": {
+    "sha256": "e3257d4303fc0aca4c64f702d4c8cd766a321351c5e61927631c30bfdf2e7536",
+    "licenses": [
+      "spdx:MIT"
+    ],
+    "files": {
+      "ucrt64/bin/libbrotlicommon.dll": "7b0047dc16dd92a7932124dfd5a6e698d342f533a15d37d61f710def66091436",
+      "ucrt64/bin/libbrotlidec.dll": "c4c987a01597ddf969d93023f933f999a20f285588b0decb4deeb780c9e9cdf8",
+      "ucrt64/bin/libbrotlienc.dll": "03f9a82d293caf5b4065a9641dd5309e27aefc5c8111eeec25f906e47ec6c934",
+      "ucrt64/share/licenses/brotli/LICENSE": "3d180008e36922a4e8daec11c34c7af264fed5962d07924aea928c38e8663c94"
+    }
+  },
+  "mingw-w64-ucrt-x86_64-lz4-1.11.1-3-any.pkg.tar.zst": {
+    "sha256": "0ecc9880b20cf7a1d82bf079a1b4272d9093abfa1a40a299cef4dd9bcf364d4e",
+    "licenses": [
+      "spdx:BSD-2-Clause AND GPL-2.0-or-later"
+    ],
+    "files": {
+      "ucrt64/bin/liblz4.dll": "442ffdf3924a0b0cd1f61531879d6ae22d13aa117db3fb836c8a3f585b48e553",
+      "ucrt64/share/licenses/lz4/LICENSE": "4bc9c403f6b679cc076dee210e0e21c27b4e8f6d3fb43d85364c76657bfaaac5"
+    }
+  },
+  "mingw-w64-ucrt-x86_64-zlib-1.4-3-any.pkg.tar.zst": {
+    "sha256": "6fdf77245cf360cb487e5494178092fc6108fdc6271f8c058af84cf679be9356",
+    "licenses": [
+      "spdx:Zlib"
+    ],
+    "files": {
+      "ucrt64/bin/zlib1.dll": "768ea55978163ba5bbdf311e7d8a4bb88c1c268109a969121a62897f10a40dfe",
+      "ucrt64/share/licenses/zlib/LICENSE": "e32ff4e00d9d94930537635291da39e7e612703334bf6fde8c7f1686fe8a45a2"
+    }
+  },
+  "mingw-w64-ucrt-x86_64-zstd-1.6.0-1-any.pkg.tar.zst": {
+    "sha256": "d3595d9ea9f2f8dc40c497c7386a4a666479833d9b46cc3a4ea8b70cf524e0e5",
+    "licenses": [
+      "spdx:BSD-3-Clause OR GPL-2.0-or-later"
+    ],
+    "files": {
+      "ucrt64/bin/libzstd.dll": "c9385b280b42360556b7f343be97615f02ab247a13131fbc5010940da1ed5f42",
+      "ucrt64/share/licenses/zstd/LICENSE": "7055266497633c9025b777c78eb7235af13922117480ed5c674677adc381c9d8"
+    }
+  },
+  "mingw-w64-ucrt-x86_64-protobuf-35.1-1-any.pkg.tar.zst": {
+    "sha256": "d55ed08c878091164e08e0f2d1aab82614115117dad6d5a136ca0beab177550d",
+    "licenses": [
+      "spdx:BSD-3-Clause"
+    ],
+    "files": {
+      "ucrt64/bin/libprotobuf.dll": "c8ae03fb2e6a4fac963abfcd7b236eeff6748417ab1e2e00865c5a24f9521986",
+      "ucrt64/bin/libutf8_validity.dll": "f9203b95e6d8e31515267c85cf472a0dc99084464e79dafd15b35371d1b25a9f",
+      "ucrt64/share/licenses/protobuf/LICENSE": "6e5e117324afd944dcf67f36cf329843bc1a92229a8cd9bb573d7a83130fea7d"
+    }
+  },
+  "mingw-w64-ucrt-x86_64-abseil-cpp-20260526.0-1-any.pkg.tar.zst": {
+    "sha256": "89803dbb88b7e1a18169fd2ecefa2b85de3d99fcd5d6899b737e4451532b691f",
+    "licenses": [
+      "spdx:Apache-2.0"
+    ],
+    "files": {
+      "ucrt64/bin/libabsl_base-2605.0.0.dll": "7e1b543f7a85f55f306dcb0c8f3f946a0591ad5e010ffe8d646ff86774dbfe32",
+      "ucrt64/bin/libabsl_city-2605.0.0.dll": "9718a211f2ccbc7594589809460f3cd15f32321f19a4c7aefcd39cfb584dbcb5",
+      "ucrt64/bin/libabsl_cord-2605.0.0.dll": "44441a02302568bab8db68a25903c49be45b88e0b9c18e402688a70084b0d45f",
+      "ucrt64/bin/libabsl_cord_internal-2605.0.0.dll": "68da758db83a13b7dd7b32bb06e9cc3a6be5bffd333ea0bebe6ffbb2f4433231",
+      "ucrt64/bin/libabsl_cordz_handle-2605.0.0.dll": "9095f21a8dda47e7a0c00aeac03af4f9f2dd9817a100cad0313f42d5bfb46f83",
+      "ucrt64/bin/libabsl_cordz_info-2605.0.0.dll": "24af64f37ccd23ffd0e406e1214bc4a288a4f922ebf4cfe5cd8dd1809d797378",
+      "ucrt64/bin/libabsl_crc32c-2605.0.0.dll": "e96dbcdd51ec7f03b3e1356e8dfaaa2e1129ec68729c0e8e0b6cb7a49f8d75c2",
+      "ucrt64/bin/libabsl_crc_cord_state-2605.0.0.dll": "05fe695586f3d12ac3df54a00afc6b5533d6bdf071774d0b48487fa840faeeae",
+      "ucrt64/bin/libabsl_crc_internal-2605.0.0.dll": "cc73a62554bb31b1b76d9c1203dd920553bcbfd0ca16a0928d9f292b0c381729",
+      "ucrt64/bin/libabsl_die_if_null-2605.0.0.dll": "ada899556a06ed78321aa151d8c2fd7ab54ee06e8895cb5e2e03f66bc9607f43",
+      "ucrt64/bin/libabsl_examine_stack-2605.0.0.dll": "02da77fa7fc3d2f64a71900f61a76ef5788370b67d98c7ffef23775cbd45d710",
+      "ucrt64/bin/libabsl_hash-2605.0.0.dll": "a3763280b9da795297ad2145b9d259956e4ebf62117503fcb95109f804d9bb05",
+      "ucrt64/bin/libabsl_hashtablez_sampler-2605.0.0.dll": "4c7d22b88056488970baecdd3ce3744bbee82e914fd9782ac490a05323b6e776",
+      "ucrt64/bin/libabsl_int128-2605.0.0.dll": "cb207648340f805ec41debe9f0e672f2337d682cbd8330435897649fff1d2f36",
+      "ucrt64/bin/libabsl_kernel_timeout_internal-2605.0.0.dll": "3759adce22265676d36d9db167422c4c52dcd5e508396ecf0519a2617a20221f",
+      "ucrt64/bin/libabsl_leak_check-2605.0.0.dll": "5626986d2bd3a33eec0ce4999472781be2071e07f3da6188623f5bf295cea76a",
+      "ucrt64/bin/libabsl_log_globals-2605.0.0.dll": "93bd93761dc8cdeb4f1ac87cb1e8c831fd1a3f0b0f00b55a31511589f2f4b697",
+      "ucrt64/bin/libabsl_log_internal_check_op-2605.0.0.dll": "514eaf51bc02968fab6968db4f60621bb38fd3cef0256bd73d9aa864ead3a6e1",
+      "ucrt64/bin/libabsl_log_internal_conditions-2605.0.0.dll": "61c63d87f19b48ba41213e8316462c34b98a9d2fc10abbcadf96a9bc83baae36",
+      "ucrt64/bin/libabsl_log_internal_format-2605.0.0.dll": "31219567dd30a5da339055c74806638b5fe4adfe13fd2f574234508c933eec1a",
+      "ucrt64/bin/libabsl_log_internal_globals-2605.0.0.dll": "2dd9ead936904d3fc2a50f88f45e58a5384b43a4fc6dfbff0a0f8bb36a31fbe6",
+      "ucrt64/bin/libabsl_log_internal_log_sink_set-2605.0.0.dll": "4eecadc53588cd6d248f1d37a40014cec9bab4d247cae39f6dc97e56696ef1fc",
+      "ucrt64/bin/libabsl_log_internal_message-2605.0.0.dll": "cf6dec4f4f8fbfa17c8510f1cd91c18d6de21718e286f29a250abc30f4ecee97",
+      "ucrt64/bin/libabsl_log_internal_nullguard-2605.0.0.dll": "c34a93356d64ddf2d97b4ff9630fdd08087148c1f2dadd87d2f2896b3c18f1bd",
+      "ucrt64/bin/libabsl_log_internal_proto-2605.0.0.dll": "ca24b815735203ff66a91c13ce78ed88e531aeb16c408fe3ece80b0adb6a0ea8",
+      "ucrt64/bin/libabsl_log_internal_structured_proto-2605.0.0.dll": "b24834c6cc768cecb7cef45f1287f64cdae16ec2700bb73a7dd4edd44b04c1c1",
+      "ucrt64/bin/libabsl_log_sink-2605.0.0.dll": "3860fe98229fc18aa484882701c4dd8cd39858ff476e016886481850bc3b7ee3",
+      "ucrt64/bin/libabsl_malloc_internal-2605.0.0.dll": "58838b5a0468cb811f31f81cf378670f854023b5e13da8fe838f88446bd651f4",
+      "ucrt64/bin/libabsl_raw_hash_set-2605.0.0.dll": "b5272ba1d1def6abe4fe8ab45a13b2bf0328fe061184137a747854180378556d",
+      "ucrt64/bin/libabsl_raw_logging_internal-2605.0.0.dll": "796a40a37acb93e1d411bb0f7bb6ca617e48b28549470b91878eab0d65824321",
+      "ucrt64/bin/libabsl_spinlock_wait-2605.0.0.dll": "a9ef96021896a6a1779c4377ab8fa98bcf3fb6320e3602fa09f0c56c9a145723",
+      "ucrt64/bin/libabsl_stacktrace-2605.0.0.dll": "369d0c8d5bb88501e597d0b58e0c6fb436c91fd064fe8cc9e23036e33ed81979",
+      "ucrt64/bin/libabsl_status-2605.0.0.dll": "cfb3b6fbcc09c9d5d4767d83c2fe26f319492045ff67b26c12d818bbf55cf221",
+      "ucrt64/bin/libabsl_statusor-2605.0.0.dll": "858419b5c2c92763aa927d70ff9d74330b2101212ffb524faa8ce3c45abedbff",
+      "ucrt64/bin/libabsl_str_format_internal-2605.0.0.dll": "35ab00a300ab4d6bb412b393709e2b01d07b05c0e06bbaaedf2222afa896f580",
+      "ucrt64/bin/libabsl_strerror-2605.0.0.dll": "aa398235c4c34e31d6e9457caff621dbc531e664dce6ed1fa4d2be52eebc3bbe",
+      "ucrt64/bin/libabsl_strings-2605.0.0.dll": "a438451a21067c4b97ba9f8619112b3e32a272c9b2f49caea8ce4ce7ebdea67c",
+      "ucrt64/bin/libabsl_strings_internal-2605.0.0.dll": "389863c49aa80ae44d1c927bbb9fb874ecb12822dbc9376c758500d2e3e2e8e1",
+      "ucrt64/bin/libabsl_symbolize-2605.0.0.dll": "da74b46b066b35de8ad1ab02368c196856625b3ef849bfe480434e9f01804b82",
+      "ucrt64/bin/libabsl_synchronization-2605.0.0.dll": "d9e574efd32a950155b6ccb0be941ed6a77446d215c971f9800bb8ee04184fa3",
+      "ucrt64/bin/libabsl_throw_delegate-2605.0.0.dll": "6df0849d600e2be985c6d21c2dc1dbbf4b134445b746b0e42daf6301baf46efe",
+      "ucrt64/bin/libabsl_time-2605.0.0.dll": "af82ba2e240b534d825b76037d0fc67e8bc78a82b1df29c867c42ae2a7e5f37d",
+      "ucrt64/bin/libabsl_time_zone-2605.0.0.dll": "de631f028e5ba9ed3eead6dae99fe5f53f61befdd233210c80fd1781eba33ae7",
+      "ucrt64/bin/libabsl_tracing_internal-2605.0.0.dll": "de372c5b319faf1cac655a958b337f2a5b7b4e0cddaba5b5cc595f11c8d70d6e",
+      "ucrt64/share/licenses/abseil-cpp/LICENSE": "c79a7fea0e3cac04cd43f20e7b648e5a0ff8fa5344e644b0ee09ca1162b62747"
+    }
+  }
+}
