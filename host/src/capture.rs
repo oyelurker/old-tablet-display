@@ -17,14 +17,14 @@ pub struct Capture {
     bitmap: Vec<u8>,
 }
 
-#[derive(Clone, Copy)]
-struct Monitor {
-    number: u32,
-    bounds: RECT,
+#[derive(Clone, Copy, Debug)]
+pub struct Monitor {
+    pub number: u32,
+    pub bounds: RECT,
 }
 
 impl Monitor {
-    fn primary(self) -> bool {
+    pub fn primary(self) -> bool {
         self.bounds.left == 0 && self.bounds.top == 0
     }
 }
@@ -50,7 +50,7 @@ pub struct Output {
     output: IDXGIOutput,
 }
 
-pub fn discover(request: Option<u32>) -> Result<Output> {
+fn enumerate() -> Result<Vec<Output>> {
     unsafe {
         let factory: IDXGIFactory1 = CreateDXGIFactory1()?;
         let mut outputs = Vec::new();
@@ -84,30 +84,53 @@ pub fn discover(request: Option<u32>) -> Result<Output> {
             }
         }
         outputs.sort_by_key(|o| (!o.monitor.primary(), o.monitor.number));
-        let monitors: Vec<_> = outputs.iter().map(|o| o.monitor).collect();
-        for (i, m) in monitors.iter().enumerate() {
-            let r = m.bounds;
-            eprintln!(
-                "[{}] DISPLAY{}: {}x{} at ({}, {}){}",
-                i + 1,
-                m.number,
-                r.right - r.left,
-                r.bottom - r.top,
-                r.left,
-                r.top,
-                if m.primary() { " primary" } else { "" }
-            );
-        }
-        let index = select(&monitors, request)?;
-        eprintln!("Selected [{}] DISPLAY{}", index + 1, monitors[index].number);
-        Ok(outputs.remove(index))
+        Ok(outputs)
     }
+}
+
+pub fn displays() -> Result<Vec<Monitor>> {
+    std::thread::Builder::new()
+        .spawn(|| -> std::result::Result<Vec<Monitor>, String> {
+            crate::display::set_thread_dpi_awareness().map_err(|e| e.to_string())?;
+            enumerate()
+                .map(|v| v.into_iter().map(|o| o.monitor).collect())
+                .map_err(|e| e.to_string())
+        })?
+        .join()
+        .map_err(|_| "Display enumeration panicked")?
+        .map_err(Into::into)
+}
+
+pub fn discover(request: Option<u32>, session: &crate::Session) -> Result<Output> {
+    let mut outputs = enumerate()?;
+    let monitors: Vec<_> = outputs.iter().map(|o| o.monitor).collect();
+    for (i, m) in monitors.iter().enumerate() {
+        let r = m.bounds;
+        session.log(format!(
+            "[{}] DISPLAY{}: {}x{} at ({}, {}){}",
+            i + 1,
+            m.number,
+            r.right - r.left,
+            r.bottom - r.top,
+            r.left,
+            r.top,
+            if m.primary() { " primary" } else { "" }
+        ));
+    }
+    let index = select(&monitors, request)?;
+    session.log(format!(
+        "Selected [{}] DISPLAY{}",
+        index + 1,
+        monitors[index].number
+    ));
+    session.selected(monitors[index]);
+    Ok(outputs.remove(index))
 }
 
 impl Capture {
     pub fn open(selected: Output) -> Result<Self> {
         let Output {
-            monitor: Monitor { number, bounds },
+            monitor: Monitor { bounds, .. },
             adapter,
             output,
         } = selected;
@@ -129,7 +152,7 @@ impl Capture {
             let duplication = output.cast::<IDXGIOutput1>()?.DuplicateOutput(&device)?;
             let desc = duplication.GetDesc();
             let mode = desc.ModeDesc;
-            eprintln!("DISPLAY{number}: {}x{}", mode.Width, mode.Height);
+
             let mut staging = None;
             device.CreateTexture2D(
                 &D3D11_TEXTURE2D_DESC {
@@ -246,9 +269,14 @@ mod tests {
     #[ignore = "requires an interactive Windows desktop"]
     fn desktop_discovery() -> Result<()> {
         crate::display::set_thread_dpi_awareness()?;
-        let selected = discover(None)?.monitor;
+        let selected = discover(None, &crate::Session::default())?.monitor;
         let index = if selected.primary() { 1 } else { 2 };
-        assert_eq!(discover(Some(index))?.monitor.number, selected.number);
+        assert_eq!(
+            discover(Some(index), &crate::Session::default())?
+                .monitor
+                .number,
+            selected.number
+        );
         Ok(())
     }
 

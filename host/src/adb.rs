@@ -1,10 +1,69 @@
-use std::{io, process::Command, thread, time::Duration};
+use crate::{Session, Status};
+use std::{
+    io,
+    os::windows::process::CommandExt,
+    process::{Command, Stdio},
+    time::{Duration, Instant},
+};
 
-fn reverse(args: &[&str]) -> io::Result<String> {
-    let output = Command::new("adb")
-        .args(["-d", "reverse"])
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Device {
+    pub serial: String,
+    pub state: String,
+}
+
+pub fn devices() -> io::Result<Vec<Device>> {
+    let list = run(&Session::default(), &["devices"])?;
+    Ok(list
+        .lines()
+        .skip(1)
+        .filter_map(|line| {
+            let mut parts = line.split_whitespace();
+            Some(Device {
+                serial: parts.next()?.into(),
+                state: parts.next()?.into(),
+            })
+        })
+        .collect())
+}
+
+fn run(session: &Session, args: &[&str]) -> io::Result<String> {
+    if session.stopped() {
+        return Err(io::Error::new(
+            io::ErrorKind::Interrupted,
+            "session stopped",
+        ));
+    }
+    let mut child = Command::new("adb")
+        .creation_flags(0x08000000)
         .args(args)
-        .output()?;
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()?;
+    let start = Instant::now();
+    loop {
+        match child.try_wait() {
+            Ok(Some(_)) => break,
+            Ok(None)
+                if start.elapsed() < Duration::from_secs(8)
+                    && !session.wait(Duration::from_millis(40)) =>
+            {
+                continue;
+            }
+            result => {
+                let kill = child.kill();
+                child.wait()?;
+                kill?;
+                result?;
+                return Err(io::Error::new(
+                    io::ErrorKind::TimedOut,
+                    "adb cancelled or timed out",
+                ));
+            }
+        }
+    }
+    let output = child.wait_with_output()?;
     if !output.status.success() {
         return Err(io::Error::other(
             String::from_utf8_lossy(&output.stderr).trim().to_owned(),
@@ -22,38 +81,48 @@ fn ensure_ports(mut run: impl FnMut(&[&str]) -> io::Result<String>) -> io::Resul
             .any(|line| line.split_whitespace().rev().take(2).eq([port, port]))
         {
             run(&[port, port])?;
-            eprintln!("ADB reverse restored: {port}");
         }
     }
     Ok(())
 }
 
-pub fn watch() -> io::Result<()> {
-    thread::Builder::new()
-        .name("adb watcher".into())
-        .spawn(|| {
-            let mut waiting = false;
-            while !crate::display::stopping() {
-                match ensure_ports(reverse) {
-                    Ok(()) => {
-                        if waiting {
-                            eprintln!("USB video and touch ready");
-                        }
-                        waiting = false;
-                    }
-                    Err(e) => {
-                        if !waiting {
-                            eprintln!("Waiting for USB tablet: {e}");
-                        }
-                        waiting = true;
-                    }
-                }
-                thread::sleep(Duration::from_secs(2));
+pub fn watch(session: Session) {
+    let mut previous = None;
+    while !session.stopped() {
+        let result = ensure_ports(|args| {
+            let mut command = vec!["-d", "reverse"];
+            command.extend_from_slice(args);
+            let output = run(&session, &command)?;
+            if args.len() == 2 {
+                session.log(format!("ADB reverse restored: {}", args[0]));
             }
-        })?;
-    Ok(())
+            Ok(output)
+        });
+        if session.stopped() {
+            break;
+        }
+        let status = match &result {
+            Ok(()) => Status::WaitingForViewer,
+            Err(e)
+                if e.kind() == io::ErrorKind::NotFound
+                    || e.to_string().contains("more than one") =>
+            {
+                Status::SetupRequired
+            }
+            Err(e) if e.to_string().contains("unauthorized") => Status::Authorizing,
+            Err(_) => Status::WaitingForUsb,
+        };
+        if previous != Some(status) {
+            session.usb(status);
+            match result {
+                Ok(()) => session.log("USB video and touch ready"),
+                Err(e) => session.log(format!("Waiting for USB tablet: {e}")),
+            }
+            previous = Some(status);
+        }
+        session.wait(Duration::from_secs(2));
+    }
 }
-
 #[cfg(test)]
 mod tests {
     use super::*;

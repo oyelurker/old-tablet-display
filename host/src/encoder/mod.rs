@@ -2,28 +2,30 @@ mod media_foundation;
 mod openh264;
 use crate::{Result, frame::Frame, h264::Stream};
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 pub struct Rate {
     pub bps: u32,
     pub fps: u32,
 }
 
 pub struct Encoder {
+    session: crate::Session,
     rate: Rate,
     hardware: Option<media_foundation::Hardware>,
     software: Option<::openh264::encoder::Encoder>,
     pub stream: Stream,
 }
 impl Encoder {
-    pub fn new(frame: &Frame, software: bool, rate: Rate) -> Self {
+    pub fn new(frame: &Frame, software: bool, rate: Rate, session: &crate::Session) -> Self {
         let hardware = if software {
             None
         } else {
-            media_foundation::Hardware::open(frame, rate)
-                .map_err(|e| eprintln!("Hardware unavailable: {e}"))
+            media_foundation::Hardware::open(frame, rate, session)
+                .map_err(|e| session.log(format!("Hardware unavailable: {e}")))
                 .ok()
         };
         Self {
+            session: session.clone(),
             rate,
             hardware,
             software: None,
@@ -38,14 +40,14 @@ impl Encoder {
                 .and_then(|bytes| self.stream.parse(&bytes, w, h))
             {
                 Ok(()) if !self.stream.frame.is_empty() => return Ok(()),
-                Ok(()) => eprintln!("Hardware returned no picture"),
-                Err(e) => eprintln!("Hardware encode failed: {e}"),
+                Ok(()) => self.session.log("Hardware returned no picture"),
+                Err(e) => self.session.log(format!("Hardware encode failed: {e}")),
             }
             self.hardware = None;
             self.stream = Stream::default();
         }
         if self.software.is_none() {
-            eprintln!("Using OpenH264 software encoder");
+            self.session.encoder("OpenH264 software");
             self.software = Some(openh264::open(self.rate)?);
         }
         let bytes = openh264::encode(self.software.as_mut().unwrap(), f)?;
