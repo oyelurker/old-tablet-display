@@ -1,0 +1,99 @@
+/* A static wallpaper makes the window's translucency visible in the preview. */
+@media (forced-colors:none) and (prefers-reduced-transparency:no-preference) {
+  main[data-design=graphite][data-material=glass] {
+    --rim: inset 0 1px 1px #ffffff63, inset 1px 0 1px #ffffff24,
+           inset -1px -1px 1px #b3eaff38, inset 0 0 14px #ffffff08;
+    --glaze: linear-gradient(155deg,#ffffff26, #ffffff04 28%,transparent 67%,#d8faff12);
+    --glass: #0c1024c7;
+    --muted: #d6deee;
+    --accent: #86eeff;
+    --good: #83ffcd;
+    --radius: 16px;
+    background:
+      radial-gradient(ellipse 64% 115% at -4% -12%,#0b1226 35%,#193d71 60%,#33a6d4 72%,#94ebff 73%,#4085d680 73.5%,transparent 82%),
+      radial-gradient(ellipse 69% 95% at 105% 106%,#101733 36%,#473492 59%,#a794ff 72%,#cdc7ff 72.6%,#805de788 73%,transparent 89%),
+      linear-gradient(135deg,#176694,#121c3e 47%,#3b2a74);
+  }
+  main[data-design=graphite][data-material=glass][data-theme=Light] {
+    --glass:#f6faffdb;
+    --muted:#334259;
+    --accent:#00557d;
+    --good:#005637;
+    --line:#26356430;
+  }
+  [data-design=graphite][data-material=glass] {
+    & article {
+      background:var(--glaze),var(--panel);
+      border-color:#ffffff42;
+      box-shadow:var(--rim),0 26px 65px #04091d70,0 6px 18px #04091d45;
+      border-radius:28px;
+    }
+    @supports (backdrop-filter:blur(1px)) {
+      & article {
+        background:var(--glaze),var(--glass);
+        backdrop-filter:blur(30px) saturate(135%);
+      }
+    }
+    & :is(.hero,.guide) {
+      border-radius:22px;
+      background:var(--glaze),radial-gradient(ellipse at 20% 100%,#3fcafa33,transparent 58%),linear-gradient(110deg,#89c7ff1c,#978aff16);
+      box-shadow:var(--rim),0 8px 22px #050d281c;
+    }
+    & .hero svg {filter:drop-shadow(0 6px 7px #04091d55)}
+    & .status {
+      padding:5px 13px;
+      border-radius:30px;
+      background:#37eab215;
+      box-shadow:inset 0 1px 1px #bcffea66,inset 0 -1px 1px #bcffea33;
+    }
+    & .status:before {text-shadow:0 0 8px #46fbbd99}
+    & :is(.tabs,select,footer button) {
+      border-radius:30px;
+      background:linear-gradient(#ffffff12,#ffffff04),var(--surface);
+      box-shadow:inset 0 1px 0 #ffffff38,0 3px 8px #05091e21;
+    }
+    & .tabs {padding:4px;background:#080f2624;box-shadow:inset 0 2px 5px #03081e38,0 1px 0 #ffffff25}
+    & .tabs button {border-radius:24px;padding-inline:18px}
+    & .tabs button[aria-pressed=true] {
+      background:linear-gradient(#92eeff42,#92caff1f);
+      box-shadow:var(--rim),0 2px 6px #0002;
+      font-weight:600;
+    }
+    & input {
+      appearance:none;
+      width:40px;height:23px;
+      cursor:pointer;border-radius:22px;
+      background:radial-gradient(circle at 11px 50%,white 3px,#ccd5eb 8px,transparent 9px),#737f9a66;
+      box-shadow:inset 0 2px 4px #03081e44,0 1px 0 #ffffff33;
+    }
+    & input:checked {
+      background:radial-gradient(circle at 29px 50%,white 3px,#c3f9ff 8px,transparent 9px),linear-gradient(#3ab2de,#08759d);
+    }
+    & input:disabled {opacity:.48}
+    & footer .primary {
+      color:#041c32;
+      background:linear-gradient(170deg,#ddfdff 0%,#84eeff 33%,#56cafb 76%,#a5eaff);
+      border-color:#a4edff;
+      box-shadow:var(--rim),0 4px 16px #22bbed38,inset 0 -3px 6px #007bac40;
+    }
+    & footer .primary:active {transform:translateY(1px)}
+    & #tablet {
+      background:radial-gradient(ellipse at 16% 0%,#309cf531,transparent 56%),
+                 radial-gradient(ellipse at 86% 100%,#8f72ff38,transparent 60%),var(--panel);
+    }
+    & #tablet img {border-radius:24%;box-shadow:0 0 0 1px #c4edff70,0 10px 36px #72b6ff35}
+    & summary {display:inline-block;padding:9px 20px;border-radius:25px;background:var(--glaze);box-shadow:var(--rim)}
+    & summary::after {content:"  ＋"}
+    & details[open] summary::after {content:"  −"}
+  }
+}
+@media (prefers-reduced-transparency:reduce), (forced-colors:active) {
+  #finish {display:none}
+}
+main[data-theme="High contrast"] :is(.hero,.guide) {background:black}
+main[data-theme="High contrast"] button:disabled {opacity:1;color:#aaa}
+@media (max-width:420px) {
+  .row label {gap:6px}
+  .row select {width:100%}
+  footer {gap:8px}
+}

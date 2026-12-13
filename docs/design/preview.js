@@ -33,10 +33,13 @@ el('next').onclick = () => {
   }
 }
 el('back').onclick = () => {step--; renderStep(); if (!step) el('next').focus()}
-for (const id of ['theme','design']) {
+for (const id of ['theme','design','material']) {
   el(id).onchange = () => {
     stage.dataset[id] = el(id).value
-    el('full').href = '?' + new URLSearchParams({tablet:'1',design:el('design').value,theme:el('theme').value})
+    el('finish').hidden = el('design').value !== 'graphite'
+    el('material').disabled = el('theme').value === 'High contrast'
+    stage.dataset.material = el('material').disabled ? 'solid' : el('material').value
+    el('full').href = '?' + new URLSearchParams({tablet:'1',...stage.dataset})
   }
   el(id).onchange()
 }
@@ -62,7 +65,7 @@ el('auto').onchange = el('touch').onchange = render
 const params = new URLSearchParams(location.search)
 if (params.has('tablet')) {
   document.body.classList.add('full')
-  for (const id of ['design','theme']) {
+  for (const id of ['design','theme','material']) {
     if ([...el(id).options].some(option => option.value === params.get(id))) el(id).value = params.get(id)
     el(id).onchange()
   }

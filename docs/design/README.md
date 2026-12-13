@@ -10,7 +10,7 @@ Switch designs while keeping the same screen open. Try Mirror, change the qualit
 | Native Fluent | Neutral surfaces, compact corners and separated Windows-style rows | Flat charcoal background | Familiar controls with less distinction between products. |
 | Minimal OLED | Black background, thin dividers and mint action | Black canvas with no decorative gradient | Fewer visual layers. On LCD tablets black pixels still require a backlight. |
 
-**Proposed starting point.** Use Frosted Graphite with an opaque background. Keep the control layout consistent so testers can compare readability and hierarchy. The design choice and icon are provisional.
+**Preferred direction.** Frosted Graphite is the working design. Use Finish to compare Liquid Glass and Opaque. The glass preview uses a single blurred window, reflected edges and layered gradients. The tablet uses static highlights without backdrop blur. High contrast and reduced transparency use opaque surfaces. Keep the native default opaque until performance is measured. The finish and icon still need approval.
 
 ## Shared rules
 
@@ -19,9 +19,11 @@ Switch designs while keeping the same screen open. Try Mirror, change the qualit
 - Start with graphite #101218, raised panels #171A23, primary text #F3F6FF, secondary text #B7C0CE, cyan #58D8FA, indigo #8B93FF and mint #52DEAA. Pair mint with explicit state text. For light mode use #F6F8FC, #121521, #445163, #005E82 and #086744 respectively for background, text, secondary text, action and success.
 - Preserve visible keyboard focus with a 3-unit outline and 3-unit offset. Use system colors in forced-colors mode. Underline selected segments and label status in words. Keep Android touch targets at least 48 dp.
 - Limit hover feedback to 180 ms. Respect reduced motion and avoid decorative animation during streaming. Keep the Android waiting layout static and hide it on first decoded frame.
-- On Windows, native Mica remains optional. Use opaque surfaces with high contrast, transparency disabled, unsupported hardware or a failed performance check. The browser tint only illustrates the opaque treatment.
+- On Windows, native Mica remains optional. Use opaque surfaces with high contrast, transparency disabled, unsupported hardware or a failed performance check. The browser backdrop filter illustrates the intended appearance. Mica requires a native Windows prototype.
 - Keep display switching opt-in. Show the PC-screen-only consequence before starting. Disable mode and quality changes during a session. Keep Stop available through startup and reconnect. The real app must use engine state and measured rates.
 
 ## Review status
 
-Browser simulations covered three designs and three screens at 100%, 125%, 150% and 200% device scale. These checks cover the proposed layouts and interactions only. Native DPI, keyboard and screen reader testing, physical tablet readability, Windows material performance, final icon exports and design approval remain open. The Android app and Rust host are unchanged by the preview.
+Chrome simulations covered all three screens at 100%, 125%, 150% and 200% device scale. For Frosted Graphite, keyboard checks covered mode selection, the four setup steps, focus returning to Start Display and opening help at 1920 × 1200. Dark, light and high contrast passed those checks. Reduced motion removed button transitions. Reduced transparency and forced colors removed the window blur.
+
+Before closing 4B, review the finish and small icon sizes, export the Windows and Android icon variants, prototype native Mica and Android XML styling, then verify actual Windows scaling and tablet readability. Check text and focus contrast on light and dark backgrounds. Compare opaque and glass overhead against the [roadmap targets](../roadmap.md#performance) before enabling native glass by default.
