@@ -10,6 +10,7 @@ use windows::Win32::{
 
 #[derive(Default)]
 struct State {
+    session: crate::Session,
     bounds: Option<RECT>,
     pressed: bool,
 }
@@ -20,6 +21,12 @@ pub struct Target(Arc<Mutex<State>>);
 pub struct Active<'a>(&'a Target);
 
 impl Target {
+    pub fn new(session: &crate::Session) -> Self {
+        Self(Arc::new(Mutex::new(State {
+            session: session.clone(),
+            ..Default::default()
+        })))
+    }
     pub fn activate(&self, bounds: RECT) -> Active<'_> {
         self.0.lock().unwrap().bounds = Some(bounds);
         Active(self)
@@ -42,6 +49,23 @@ fn axis(norm: u16, start: i32, end: i32, origin: i32, extent: i32) -> i32 {
     (((2 * pixel + 1) * 32768) / i64::from(extent)).clamp(0, 65535) as i32
 }
 
+// Exercise the complete touch path in stream tests without sending input to Windows.
+#[cfg(test)]
+pub static TEST_BUTTON: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+#[cfg(test)]
+fn inject(_: i32, _: i32, flags: MOUSE_EVENT_FLAGS) -> io::Result<()> {
+    use std::sync::atomic::Ordering;
+    if flags.contains(MOUSEEVENTF_LEFTDOWN) {
+        TEST_BUTTON.store(true, Ordering::SeqCst)
+    }
+    if flags.contains(MOUSEEVENTF_LEFTUP) {
+        TEST_BUTTON.store(false, Ordering::SeqCst)
+    }
+    Ok(())
+}
+
+#[cfg(not(test))]
 fn inject(dx: i32, dy: i32, flags: MOUSE_EVENT_FLAGS) -> io::Result<()> {
     let input = INPUT {
         r#type: INPUT_MOUSE,
@@ -65,7 +89,7 @@ impl State {
         if self.pressed {
             match inject(0, 0, MOUSEEVENTF_LEFTUP) {
                 Ok(()) => self.pressed = false,
-                Err(e) => eprintln!("Mouse release failed: {e}"),
+                Err(e) => self.session.failure(format!("Mouse release failed: {e}")),
             }
         }
     }
@@ -108,38 +132,53 @@ impl State {
     }
 }
 
-pub fn listen(listener: TcpListener) -> crate::Result<Target> {
-    let target = Target::default();
-    let worker = target.clone();
-    let (ready, startup) = std::sync::mpsc::channel();
-    std::thread::Builder::new()
-        .name("touch listener".into())
-        .spawn(move || {
-            let dpi = crate::display::set_thread_dpi_awareness();
-            let failed = dpi.is_err();
-            if ready.send(dpi).is_err() || failed {
-                return;
+pub fn listen(listener: TcpListener, target: Target, session: &crate::Session) {
+    loop {
+        let mut socket = match crate::accept(&listener, session) {
+            Ok(Some(socket)) => socket,
+            Ok(None) => break,
+            Err(e) => {
+                session.failure(format!("Touch accept failed: {e}"));
+                break;
             }
-            for connection in listener.incoming() {
-                let result: io::Result<()> = connection.and_then(|mut socket| {
-                    socket.set_nodelay(true)?;
-                    eprintln!("Touch connected");
-                    let mut packet = [0; 6];
-                    loop {
-                        socket.read_exact(&mut packet)?;
-                        worker.0.lock().unwrap().packet(packet)?;
+        };
+        session.touch(true);
+        session.log("Touch connected");
+        let result = (|| -> io::Result<()> {
+            socket.set_nodelay(true)?;
+            socket.set_read_timeout(Some(std::time::Duration::from_millis(100)))?;
+            let mut packet = [0; 6];
+            let mut offset = 0;
+            while !session.stopped() {
+                match socket.read(&mut packet[offset..]) {
+                    Ok(0) => break,
+                    Ok(n) => {
+                        offset += n;
+                        if offset == packet.len() {
+                            target.0.lock().unwrap().packet(packet)?;
+                            offset = 0;
+                        }
                     }
-                });
-                worker.0.lock().unwrap().release();
-                if let Err(e) = result {
-                    eprintln!("Touch disconnected: {e}");
+                    Err(e)
+                        if matches!(
+                            e.kind(),
+                            io::ErrorKind::TimedOut | io::ErrorKind::WouldBlock
+                        ) =>
+                    {
+                        continue;
+                    }
+                    Err(e) => return Err(e),
                 }
             }
-        })?;
-    startup
-        .recv()?
-        .map_err(|e| format!("Cannot set touch DPI awareness: {e}"))?;
-    Ok(target)
+            Ok(())
+        })();
+        target.0.lock().unwrap().release();
+        session.touch(false);
+        if let Err(e) = result {
+            session.log(format!("Touch disconnected: {e}"));
+        }
+    }
+    target.0.lock().unwrap().release();
 }
 
 #[cfg(test)]

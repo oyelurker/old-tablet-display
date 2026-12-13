@@ -12,6 +12,7 @@ use windows::{
 };
 
 pub struct Hardware {
+    session: crate::Session,
     transform: IMFTransform,
     activation: IMFActivate,
     events: IMFMediaEventGenerator,
@@ -23,13 +24,16 @@ pub struct Hardware {
 impl Drop for Hardware {
     fn drop(&mut self) {
         unsafe {
-            let _ = self.activation.ShutdownObject();
+            if let Err(e) = self.activation.ShutdownObject() {
+                self.session
+                    .failure(format!("Encoder shutdown failed: {e}"));
+            }
         }
     }
 }
 
 impl Hardware {
-    pub fn open(f: &Frame, rate: super::Rate) -> Result<Self> {
+    pub fn open(f: &Frame, rate: super::Rate, session: &crate::Session) -> Result<Self> {
         unsafe {
             let mut ptr = std::ptr::null_mut();
             let mut count = 0;
@@ -54,21 +58,28 @@ impl Hardware {
                 .collect();
             CoTaskMemFree(Some(ptr.cast()));
             for activation in candidates {
-                match Self::configure(&activation, f, rate) {
+                match Self::configure(&activation, f, rate, session) {
                     Ok(hw) => {
-                        eprintln!("Using Media Foundation hardware encoder");
+                        session.encoder("Media Foundation hardware");
                         return Ok(hw);
                     }
                     Err(e) => {
-                        eprintln!("MFT rejected: {e}");
-                        let _ = activation.ShutdownObject();
+                        session.log(format!("MFT rejected: {e}"));
+                        if let Err(e) = activation.ShutdownObject() {
+                            session.log(format!("Rejected encoder shutdown failed: {e}"));
+                        }
                     }
                 }
             }
             Err("no compatible encoder".into())
         }
     }
-    fn configure(activation: &IMFActivate, f: &Frame, rate: super::Rate) -> Result<Self> {
+    fn configure(
+        activation: &IMFActivate,
+        f: &Frame,
+        rate: super::Rate,
+        session: &crate::Session,
+    ) -> Result<Self> {
         unsafe {
             let transform: IMFTransform = activation.ActivateObject()?;
             transform
@@ -101,6 +112,7 @@ impl Hardware {
             transform.ProcessMessage(MFT_MESSAGE_NOTIFY_BEGIN_STREAMING, 0)?;
             transform.ProcessMessage(MFT_MESSAGE_NOTIFY_START_OF_STREAM, 0)?;
             Ok(Self {
+                session: session.clone(),
                 transform,
                 activation: activation.clone(),
                 events,

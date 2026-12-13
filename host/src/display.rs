@@ -1,9 +1,4 @@
-use crate::Result;
-use std::sync::atomic::{AtomicBool, Ordering};
-use windows::Win32::{Devices::Display::*, System::Console::*, UI::HiDpi::*};
-
-static STOP: AtomicBool = AtomicBool::new(false);
-
+use windows::Win32::{Devices::Display::*, UI::HiDpi::*};
 pub fn set_thread_dpi_awareness() -> std::io::Result<()> {
     // Windows may have already fixed the process default. Capture and touch
     // each need the per-monitor context to use physical display coordinates.
@@ -15,19 +10,6 @@ pub fn set_thread_dpi_awareness() -> std::io::Result<()> {
     Ok(())
 }
 
-pub fn stopping() -> bool {
-    STOP.load(Ordering::Relaxed)
-}
-
-// Leave capture teardown and display changes on the main thread.
-unsafe extern "system" fn on_control(event: u32) -> windows::core::BOOL {
-    let handled = matches!(event, CTRL_C_EVENT | CTRL_BREAK_EVENT);
-    if handled {
-        STOP.store(true, Ordering::Relaxed);
-    }
-    handled.into()
-}
-
 fn apply(topology: SET_DISPLAY_CONFIG_FLAGS) -> std::io::Result<()> {
     let code = unsafe { SetDisplayConfig(None, None, SDC_APPLY | topology) };
     if code != 0 {
@@ -36,22 +18,19 @@ fn apply(topology: SET_DISPLAY_CONFIG_FLAGS) -> std::io::Result<()> {
     Ok(())
 }
 
-pub struct Extended;
-
+pub struct Extended(crate::Session);
 impl Extended {
-    pub fn start() -> Result<Self> {
-        unsafe { SetConsoleCtrlHandler(Some(on_control), true) }
-            .map_err(|e| format!("Cannot register Ctrl+C handler: {e}"))?;
+    pub fn start(session: &crate::Session) -> crate::Result<Self> {
         apply(SDC_TOPOLOGY_EXTEND).map_err(|e| format!("Cannot extend desktop: {e}"))?;
-        eprintln!("Extended desktop enabled. Ctrl+C will switch to PC screen only.");
-        Ok(Self)
+        session.log("Extended desktop enabled. Stopping will switch to PC screen only.");
+        Ok(Self(session.clone()))
     }
 }
-
 impl Drop for Extended {
     fn drop(&mut self) {
         if let Err(e) = apply(SDC_TOPOLOGY_INTERNAL) {
-            eprintln!("Cannot switch to PC screen only: {e}. Use Win+P.");
+            self.0
+                .failure(format!("Cannot switch to PC screen only: {e}. Use Win+P."));
         }
     }
 }
