@@ -10,61 +10,124 @@ use std::{
     time::{Duration, Instant, SystemTime},
 };
 
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Viewer {
+    Install,
+    Update,
+    Open,
+}
+impl Viewer {
+    fn for_version(version: Option<u64>) -> Self {
+        match version {
+            None => Self::Install,
+            Some(v) if v < 2 => Self::Update,
+            _ => Self::Open,
+        }
+    }
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Install => "Install Viewer",
+            Self::Update => "Update Viewer",
+            Self::Open => "Open Viewer",
+        }
+    }
+}
+
+#[derive(Default)]
 pub struct Discovery {
     pub displays: Vec<Monitor>,
     pub device: String,
     pub hint: Option<String>,
+    pub devices: Vec<host::Device>,
+    pub target: Option<String>,
+    pub viewer: Option<Viewer>,
 }
 
-fn discover() -> Discovery {
-    let displays = host::displays().map_err(|e| e.to_string());
-    let (device, mut hint) = match host::devices() {
-        Err(_) => (
-            "ADB unavailable".into(),
-            Some("Install Android Platform Tools and put adb on PATH. Then refresh.".into()),
-        ),
-        Ok(devices) => match devices.as_slice() {
-            [] => (
-                "No tablet connected".into(),
-                Some("Connect a USB data cable and enable USB debugging.".into()),
-            ),
-            [device] if device.state == "device" => {
-                let suffix = device
-                    .serial
-                    .chars()
-                    .rev()
-                    .take(4)
-                    .collect::<Vec<_>>()
-                    .into_iter()
-                    .rev()
-                    .collect::<String>();
-                (format!("USB tablet  ·  …{suffix}"), None)
-            }
-            [device] if device.state == "unauthorized" => (
-                "Authorization needed".into(),
-                Some("Unlock the tablet and allow USB debugging.".into()),
-            ),
-            [_] => (
-                "Tablet offline".into(),
-                Some("Reconnect the USB cable and unlock the tablet.".into()),
-            ),
-            _ => (
-                "Multiple devices".into(),
-                Some("Connect just one USB tablet for this version.".into()),
-            ),
-        },
+fn discover(selected: Option<String>) -> Discovery {
+    let mut d = Discovery {
+        displays: host::displays().unwrap_or_default(),
+        ..Discovery::default()
     };
-    if displays.as_ref().is_err() || displays.as_ref().is_ok_and(Vec::is_empty) {
-        hint = Some("No active display found. Check Windows display settings and refresh.".into());
-    }
-    Discovery {
-        displays: displays.unwrap_or_default(),
-        device,
-        hint,
-    }
+    let result = host::Adb::bundled().and_then(|adb| Ok((adb.devices()?, adb)));
+    let Ok((devices, adb)) = result else {
+        d.device = "ADB unavailable".into();
+        d.hint =
+            Some("Check tools/adb beside the app. Restore the tools folder and refresh.".into());
+        return d;
+    };
+    d.devices = devices;
+    d.target = selected.or_else(|| match d.devices.as_slice() {
+        [only] => Some(only.serial.clone()),
+        _ => None,
+    });
+    let selected = d
+        .devices
+        .iter()
+        .find(|dev| Some(&dev.serial) == d.target.as_ref());
+    let (name, hint) = match selected {
+        None if d.target.is_some() => (
+            "Selected tablet disconnected",
+            "Reconnect it or choose another USB tablet.",
+        ),
+        None if d.devices.is_empty() => (
+            "No tablet connected",
+            "Connect a USB data cable and enable USB debugging.",
+        ),
+        None => (
+            "Multiple devices",
+            "Choose a USB tablet below before starting.",
+        ),
+        Some(dev) if dev.state == "unauthorized" => (
+            "Authorization needed",
+            "Unlock the tablet and allow USB debugging for this PC.",
+        ),
+        Some(dev) if dev.state != "device" => (
+            "Tablet offline",
+            "Unlock the tablet, reconnect the cable and refresh.",
+        ),
+        Some(dev) => {
+            let suffix = dev
+                .serial
+                .chars()
+                .rev()
+                .take(4)
+                .collect::<Vec<_>>()
+                .into_iter()
+                .rev()
+                .collect::<String>();
+            d.device = format!("USB tablet  ·  …{suffix}");
+            match adb.viewer_version(&dev.serial) {
+                Ok(version) => {
+                    let action = Viewer::for_version(version);
+                    d.viewer = Some(action);
+                    d.hint = Some(
+                        match action {
+                            Viewer::Install => {
+                                "Install the viewer on this tablet to receive video."
+                            }
+                            Viewer::Update => "A newer development viewer is available.",
+                            Viewer::Open => "Open the viewer, then start the display.",
+                        }
+                        .into(),
+                    );
+                }
+                Err(_) => {
+                    d.hint = Some("Unlock the tablet and refresh to check the viewer.".into())
+                }
+            }
+            return d;
+        }
+    };
+    d.device = name.into();
+    d.hint = Some(hint.into());
+    d
 }
 
 pub struct Control {
+    pub selected: Option<String>,
+    pub consent: Option<(String, Viewer)>,
+    pub feedback: Option<String>,
+    action: Option<Receiver<Result<String, String>>>,
     engine: Engine,
     events: Receiver<Event>,
     pub view: Snapshot,
@@ -96,6 +159,10 @@ impl Control {
             ),
         };
         Self {
+            selected: None,
+            consent: None,
+            feedback: None,
+            action: None,
             engine,
             events,
             prefs,
@@ -108,7 +175,7 @@ impl Control {
             found: Discovery {
                 displays: vec![],
                 device: "Checking USB…".into(),
-                hint: None,
+                ..Discovery::default()
             },
             scan: None,
             refresh_at: Instant::now(),
@@ -121,12 +188,16 @@ impl Control {
         if self.active() {
             return;
         }
+        if self.found.devices.len() > 1 && self.selected.is_none() {
+            self.error = Some("Select a USB tablet first.".into());
+            return;
+        }
         self.error = None;
-        match self
-            .prefs
-            .config()
-            .and_then(|c| self.engine.start(c).map_err(|e| e.to_string()))
-        {
+        match self.prefs.config().and_then(|mut c| {
+            c.adb = host::Adb::bundled().map_err(|e| e.to_string())?;
+            c.serial = self.selected.clone().or_else(|| self.found.target.clone());
+            self.engine.start(c).map_err(|e| e.to_string())
+        }) {
             Ok(_) => self.view = self.engine.snapshot(),
             Err(e) => self.error = Some(e),
         }
@@ -147,7 +218,63 @@ impl Control {
     pub fn refresh(&mut self) {
         self.refresh_at = Instant::now();
     }
+
+    pub fn choose(&mut self, id: Option<String>) {
+        self.selected = id;
+        self.error = None;
+        self.feedback = None;
+        self.consent = None;
+        self.found.viewer = None;
+        self.found.target = None;
+        self.scan = None;
+        self.refresh();
+    }
+    pub fn busy(&self) -> bool {
+        self.action.is_some()
+    }
+    pub fn viewer_action(&mut self, id: String, op: Viewer, ctx: Context) {
+        if self.busy() || self.found.target.as_ref() != Some(&id) || self.found.viewer != Some(op) {
+            return;
+        }
+        let (send, recv) = mpsc::sync_channel(1);
+        self.action = Some(recv);
+        self.feedback = None;
+        std::thread::spawn(move || {
+            let result = host::Adb::bundled().and_then(|adb| {
+                if Viewer::for_version(adb.viewer_version(&id)?) != op {
+                    return Err(std::io::Error::other(
+                        "Viewer changed. Refresh before continuing.",
+                    ));
+                }
+                match op {
+                    Viewer::Open => adb
+                        .open_viewer(&id)
+                        .map(|_| "Viewer launch requested.".to_string()),
+                    _ => adb
+                        .install_viewer(&id)
+                        .map(|_| "Viewer installed. Open it to continue.".to_string()),
+                }
+            });
+            let _ = send.send(result.map_err(|e| e.to_string()));
+            ctx.request_repaint();
+        });
+    }
     pub fn tick(&mut self, ctx: &Context) {
+        if let Some(rx) = &self.action {
+            match rx.try_recv() {
+                Err(mpsc::TryRecvError::Empty) => {}
+                result => {
+                    self.feedback = Some(match result {
+                        Ok(Ok(s)) | Ok(Err(s)) => s,
+                        Err(_) => "Viewer operation interrupted. Refresh.".into(),
+                    });
+                    self.action = None;
+                    self.found.viewer = None;
+                    self.scan = None;
+                    self.refresh();
+                }
+            }
+        }
         if self
             .changed
             .is_some_and(|t| t.elapsed() >= Duration::from_millis(400))
@@ -169,12 +296,13 @@ impl Control {
                 _ => {}
             }
         }
-        if self.scan.is_none() && Instant::now() >= self.refresh_at {
+        if !self.busy() && self.scan.is_none() && Instant::now() >= self.refresh_at {
             let (send, recv) = mpsc::sync_channel(1);
             let ctx = ctx.clone();
             self.scan = Some(recv);
+            let selected = self.selected.clone();
             std::thread::spawn(move || {
-                let _ = send.send(discover());
+                let _ = send.send(discover(selected));
                 ctx.request_repaint();
             });
         }
@@ -182,6 +310,9 @@ impl Control {
     }
     pub fn drain(&mut self) {
         let view = self.engine.snapshot();
+        if self.active() && view.usb_serial.is_some() && self.selected != view.usb_serial {
+            self.choose(view.usb_serial.clone());
+        }
         if view.status != self.view.status {
             self.refresh();
             self.record(format!("{:?}", view.status));
@@ -240,7 +371,7 @@ impl Control {
                 self.found
                     .hint
                     .as_deref()
-                    .unwrap_or("Check adb on PATH and connect one USB tablet."),
+                    .unwrap_or("Check the USB selection and port mappings in Diagnostics."),
             ),
             WaitingForUsb => (
                 "Waiting for USB",
@@ -280,5 +411,17 @@ impl Drop for Control {
         if let Err(e) = self.engine.stop() {
             self.record(e.to_string());
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn viewer_actions_never_downgrade() {
+        assert_eq!(Viewer::for_version(None), Viewer::Install);
+        assert_eq!(Viewer::for_version(Some(1)), Viewer::Update);
+        assert_eq!(Viewer::for_version(Some(2)), Viewer::Open);
+        assert_eq!(Viewer::for_version(Some(3)), Viewer::Open);
     }
 }
