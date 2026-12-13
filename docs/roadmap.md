@@ -26,7 +26,162 @@ The host lists active DXGI outputs and automatically selects the first non-prima
 
 Physical testing on the 1920×1200 tablet confirmed video and touch recovery after USB replug without restarting either app. The waiting message appeared during the disconnect and cleared when video resumed. Ctrl+C returned Windows to PC screen only and brought Chrome back to the physical display. The Rust tests, locked release build, and Android debug build with JDK 17 passed. See the [USB smoke test](../README.md#usb-smoke-test) for setup and verification steps.
 
-## Next · Rotation and release packaging (planned)
+## Phase 4 · Desktop app and signed Android viewer (planned)
 
-- **Rotation.** Verify portrait and landscape transitions and keep the touch coordinates aligned with the visible desktop after a rotation.
-- **Release packaging.** Document a repeatable build and package the Windows host and Android viewer with setup instructions and prerequisites.
+**Start with [4A](#4a).** The last verified Phase 3 revision is `25389b8`. Keep it as the comparison point for performance, touch accuracy, USB recovery and shutdown.
+
+**Goal for v1.0.** A first-time user installs the Windows app, chooses Extend or Mirror, connects a tablet with a USB data cable, authorizes USB debugging, installs the viewer from the app and clicks **Start Display**. Subsequent sessions reuse the saved settings. The normal flow requires no terminal, PATH changes or manual driver configuration files.
+
+USB debugging and the tablet's authorization prompt are part of first-time setup. Explain both in the wizard. The Windows app runs as a standard user and requests elevation only for driver installation. Streaming works offline once setup is complete.
+
+### Milestone tracker
+
+Work down the table in order, or follow the prerequisites for independent work. Mark a milestone complete after its verification steps pass. Record the tested revision, hardware, results and any remaining limitations alongside it.
+
+| Done | Milestone | Requires | Deliverable |
+| --- | --- | --- | --- |
+| [ ] | [4A · Shared engine](#4a) | Phase 3 | Restartable Rust library and compatible CLI |
+| [ ] | [4B · Design and identity](#4b) | Phase 3 | Approved layouts, icon and design rules |
+| [ ] | [4C · Windows desktop app](#4c) | 4A, 4B | Working GUI and tray on the existing test setup |
+| [ ] | [4D · USB onboarding](#4d) | 4C | Device discovery, local ADB and viewer installation |
+| [ ] | [4E · Display setup](#4e) | 4C | Guided driver setup and safe layout restoration |
+| [ ] | [4F · Android release viewer](#4f) | 4B | Lightweight signed APK and rotation validation |
+| [ ] | [4G · Session security and reliability](#4g) | 4D, 4E, 4F | Paired, tested Windows and Android beta builds |
+| [ ] | [4H · Packaging and distribution](#4h) | 4G | Installable v1.0 release candidate and public release checklist |
+
+### Architecture and decisions
+
+| Area | Decision and rationale |
+| --- | --- |
+| Windows GUI | Use `egui`/`eframe` with `wgpu`, `tray-icon` and the existing `windows` crate. This keeps the small control app in Rust. Budget for custom styling, keyboard navigation, screen-reader support and DPI testing. Tauri v2 offers CSS styling, integrated tray support and packaging, with a WebView2 runtime and a second UI toolchain. |
+| Engine | Add a library target to `host/`. Keep the CLI in `host/src/main.rs`. Put the GUI in `desktop/` with a local dependency on the library. Preserve the existing host build path and lockfile during extraction. |
+| Threading | Keep DXGI, COM, Media Foundation and encoding on their owning worker. Use independent touch and ADB workers. Pass commands, state changes and aggregated metrics through bounded channels. Video frames go directly to the transport. |
+| Settings and diagnostics | Store versioned per-user settings with `serde` and TOML. Use bounded, rotating local logs and redact device identifiers in exports. Keep credentials out of settings and logs. |
+| Android | Keep Kotlin, Android Views/XML, API 21 support, `SurfaceView` and direct `MediaCodec` output. Exclude Compose, WebView, animation libraries and extra video copies. |
+| Compatibility | Keep the [existing wire protocol](protocol.md) through 4F. Design the authenticated protocol migration early and introduce it on both sides in 4G. |
+| Distribution | Make a per-user NSIS installer the primary Windows download. Also provide a portable ZIP and a signed Android APK. Preserve the CLI for contributors and advanced users. |
+
+<a id="4a"></a>
+### 4A · Extract a restartable streaming engine
+
+**First task.** Record a fresh Phase 3 baseline on the 2 GB tablet using the [build instructions](../README.md#build) and [USB smoke test](../README.md#usb-smoke-test). Capture the selected display, encoder, memory use and reconnect time before refactoring.
+
+- [ ] Move session orchestration out of `main.rs` into `host/src/lib.rs` and `host/src/engine/`. Keep CLI flag parsing, console output and Ctrl+C handling in the CLI. Preserve existing flags and defaults.
+- [ ] Expose display enumeration, device discovery, validated configuration, Start, Stop, current status, statistics and event subscriptions. Return display metadata to callers and open capture resources on the worker.
+- [ ] Model idle, checking prerequisites, setup required, waiting for USB, authorizing, waiting for viewer, streaming, reconnecting, stopping and recoverable error states. Accept Stop from every active state. Ignore late events from earlier sessions.
+- [ ] Replace the global stop flag in `display.rs` with per-session cancellation. Retain worker handles. Make listener accepts, touch reads, ADB subprocesses and retry waits interruptible. Make repeated Stop safe.
+- [ ] On Stop or partial startup failure, release held mouse input, close connections, join workers, release codec and capture resources, balance COM and Media Foundation startup, then restore session-owned display changes. Report cleanup failures.
+- [ ] Add regression tests for repeated startup, partial failure, cancellation while waiting and port reuse. Retain the software loopback and monitor-selection tests.
+
+**Verify** with a locked release build and Rust tests. Run 20 Start/Stop cycles in one process. Stop while waiting for USB, while streaming and during a drag. Verify both ports can be rebound, the button is released, worker counts settle and the Phase 3 CLI smoke test still passes.
+
+<a id="4b"></a>
+### 4B · Define the visual design and application identity
+
+- [ ] Compare Frosted Graphite, Native Fluent and Minimal OLED concepts for the Windows control window, first-run wizard and Android waiting screen. Start with Frosted Graphite and familiar Windows controls.
+- [ ] Document shared colors, typography, spacing, focus indicators, light/dark themes, high contrast and reduced motion. Try graphite `#101218`, cyan `#58D8FA`, indigo `#8B93FF` and mint `#52DEAA`. Use Segoe UI on Windows and system Roboto on Android. Pair status colors with text.
+- [ ] Create an original two-display icon with a USB connection motif. Keep the editable master in `assets/` and export Windows application, installer and tray sizes plus Android adaptive, legacy and monochrome variants.
+- [ ] Prototype optional Windows Mica with an opaque fallback. On Android use static XML gradients, vector artwork and subtle highlights. Limit transitions to roughly 160–240 ms and stop decorative animation during streaming.
+
+**Design resources.** Evaluate Superdesign for concepts, [Impeccable](https://www.skills.sh/pbakaus/impeccable/impeccable) for visual review, [Desktop UI Design](https://www.skills.sh/bateau84/skills/desktop-ui-design) for window behavior and [Android Design Guidelines](https://www.skills.sh/ehmo/platform-design-skills/android-design-guidelines) for mobile conventions. These are optional design aids.
+
+**Verify** layouts at 100%, 125%, 150% and 200% Windows scaling and at 1920×1200 on the tablet. Check small tray icons, keyboard focus, readable contrast and reduced motion. Select one design for both platforms. Apply the [performance checks](#performance) before enabling glass effects by default.
+
+<a id="4c"></a>
+### 4C · Ship a working Windows control window and tray
+
+- [ ] Build a resizable single-instance desktop app with a starting size around 760×540 logical pixels. Use the existing Phase 3 ADB and driver setup for this milestone. Keep the release GUI console-free.
+- [ ] Show the selected device, connection state, display, quality, automatic display toggle and one primary Start/Stop button. Show touch and encoder status. Distinguish measured FPS and bitrate from configured limits, especially on a static desktop.
+- [ ] Offer display identification, touch enablement, hardware encoding preference, custom quality, theme, launch preferences and diagnostics. Persist choices and revalidate saved devices and displays at startup.
+- [ ] Route tray commands through the UI event loop. Support Open, Start, Stop and Exit. Explain close-to-tray behavior on first use. Wake a hidden window on tray activation or a second launch. Keep Exit available while disconnected.
+- [ ] Use a status-driven interface with a specific recovery action for each failure. Keep the GUI responsive while the engine starts, stops or retries.
+
+| Preset | Example output on the test tablet | Target bitrate | Maximum FPS |
+| --- | --- | --- | --- |
+| High (default) | Native 1920×1200 | 10 Mbps | 30 |
+| Balanced | 1440×900 | 8 Mbps | 30 |
+| Battery Saver | 1280×800 | 5 Mbps | 24 |
+| Custom | User-selected dimensions | Configurable | Configurable |
+
+Scale presets to the source aspect ratio and use even dimensions. Keep automatic display switching opt-in. Until 4E, explain that the existing PC-screen-only cleanup affects all secondary monitors.
+
+**Verify** each preset, monitor selection, settings persistence, minimize/restore, second launch, USB replug, repeated Start/Stop and Exit from the tray. Check keyboard navigation, Narrator and mixed-DPI monitors. Compare GUI performance with the CLI baseline.
+
+<a id="4d"></a>
+### 4D · Manage ADB and guide tablet setup
+
+- [ ] Select a pinned, redistributable ADB build. Verify the executable, DLLs and linked dependencies individually. Record source revisions, hashes, licenses, attribution and required NOTICE files. Review [Android SDK terms §§3.4–3.5](https://developer.android.com/studio/terms) and the [AOSP ADB build](https://android.googlesource.com/platform/packages/modules/adb/%2B/refs/heads/main/Android.bp) before bundling.
+- [ ] Package `adb.exe`, `AdbWinApi.dll`, `AdbWinUsbApi.dll` and any additional dependencies required by that build under `tools/adb/`. Resolve the executable by absolute installation path. Test on a PC without Platform Tools.
+- [ ] Extend `host/src/adb.rs` to distinguish missing, unauthorized, offline and ready devices. Prompt for selection when several are present and target the selected serial consistently. Preserve replug recovery, coexist with other ADB users and clean up only app-owned mappings.
+- [ ] Guide the user through a data cable, Developer Options, USB debugging, computer authorization and OEM driver help. Offer **Install Viewer**, **Update Viewer** or **Open Viewer** according to the detected package and version. Require consent before installing.
+- [ ] Exercise installation with a development APK until 4F supplies the signed viewer. Handle signature conflicts explicitly and preserve user data unless the user chooses removal.
+
+**Verify** on a clean Windows account with no ADB on PATH. Cover an unauthorized tablet, missing USB driver, two devices, a pre-existing ADB server, missing or outdated viewer and USB replug. Confirm the selected tablet receives both mappings and the user can start video without a shell.
+
+<a id="4e"></a>
+### 4E · Guide virtual display setup and restore the desktop
+
+- [ ] Offer **Extend** and **Mirror**. Mirror uses an existing display and skips virtual driver installation.
+- [ ] Use SetupAPI or Configuration Manager to identify the supported IddCx adapter by verified hardware identity. Check installation, enabled state and health. Use Windows display configuration APIs to distinguish active and inactive targets. Treat `DISPLAY38` as a machine-specific example.
+- [ ] With consent, obtain a pinned [official Virtual Driver Control release](https://github.com/VirtualDrivers/Virtual-Display-Driver/releases). Verify its expected hash and publisher signature, launch the supported setup flow, handle cancellation and recheck the adapter. Elevate only the installation step.
+- [ ] Save the original display paths and modes before changing them. Activate the intended virtual target, select a supported mode and wait for stable enumeration before capture. Preserve physical monitors and existing user arrangements.
+- [ ] On Stop, Exit or failed startup, undo app-owned changes. Respect manual layout changes made during streaming. Save a crash recovery record, offer restoration on next launch and add **Restore Displays** to the tray. Clear the record after successful recovery.
+
+**Verify** with missing, disabled and active drivers, a cancelled installation, another virtual driver, one and multiple physical monitors, and a manual layout change. Test normal exit and forced termination followed by recovery. Verify Chrome returns to a visible display and other physical screens stay usable.
+
+<a id="4f"></a>
+### 4F · Polish and sign the Android viewer
+
+- [ ] Replace the plain waiting label with a lightweight XML layout over the existing centered `SurfaceView`. Include the icon, connection status, a short USB debugging hint and expandable setup help. Show only states the viewer can observe. Keep detailed ADB authorization guidance on Windows.
+- [ ] Fade out the waiting layout when the first decoded frame reaches the surface, then set it to `GONE`. Stop decorative animations and enable touch only inside the rendered video. Restore the waiting state promptly after a disconnect.
+- [ ] Preserve decoder reuse where possible, bounded retries, state-transition logging and immersive fullscreen behavior. Test backgrounding, surface recreation and reconnects for stale callbacks and leaked workers.
+- [ ] Keep landscape as the initial default. Test portrait and landscape transitions, aspect ratio, letterbox margins and touch alignment before enabling portrait support. Record any remaining orientation restrictions in release notes.
+- [ ] Retain `org.oldtabletdisplay.viewer`. Build with JDK 17 scoped to Gradle. Increment version codes, keep the release keystore outside the repository, back it up securely and supply protected signing credentials. Test shrinking before enabling it.
+- [ ] Build `assembleRelease`, verify with [apksigner](https://developer.android.com/tools/apksigner), and record the certificate fingerprint and APK SHA-256. Document the one-time debug-to-release signature migration and test updates using the same [release signing key](https://developer.android.com/studio/publish/app-signing).
+
+**Verify** cold start, first-frame transition, background/resume, corner taps, drags, ten USB reconnects, release installation and an in-place signed upgrade. Run a 30-minute memory comparison on the 2 GB tablet. Retest the Windows installation flow with the signed APK.
+
+<a id="4g"></a>
+### 4G · Secure sessions and validate reliability
+
+The [Phase 2B protocol](protocol.md) accepts unauthenticated touch input. Treat session authentication as a prerequisite for public distribution.
+
+- [ ] Review pairing and key storage against the API 21 minimum. Specify a versioned handshake using a reviewed cryptographic implementation, explicit user consent and fresh session credentials. Bind video and touch to the same authorized tablet.
+- [ ] Keep listeners on loopback. Reject unrelated, stale or mismatched sessions. Explain incompatible host/viewer versions and provide an update path. Prevent silent fallback to unauthenticated control.
+- [ ] Enforce the touch toggle in the host. Release a held button immediately on disable, disconnect or shutdown. Keep pairing secrets and identifying information out of exported logs.
+- [ ] Test sleep/resume, display changes, decoder failure, interrupted pairing and recovery. Update the protocol documentation alongside both implementations.
+
+**Verify** valid pairing and reconnection, rejected stale and unrelated connections, touch disabled during a drag and an older viewer attempting to connect. Complete a two-hour stream with stable memory, working controls and clean shutdown.
+
+<a id="4h"></a>
+### 4H · Package and distribute v1.0
+
+- [ ] Add `packaging/windows/` and tagged GitHub Actions builds for the Rust host, desktop app and Android viewer. Pin build tools, protect signing secrets and document how contributors can build locally.
+- [ ] Produce a per-user x64 NSIS installer with shortcuts, local ADB, signed viewer APK, notices, upgrade handling and uninstaller. Offer a portable ZIP with the same runtime dependencies. Explain that Extend still needs an installed driver.
+- [ ] Sign and verify Windows artifacts when a signing identity is available. Publish the signing status, APK certificate fingerprint and SHA-256 checksums. Review current [Android distribution requirements](https://developer.android.com/developer-verification/guides/faq) for direct APK downloads.
+- [ ] Audit third-party notices, ADB and driver provenance, and the [OpenH264 distribution terms](https://www.openh264.org/faq.html) for the actual linked build. Record the review alongside the dependency versions.
+- [ ] Test upgrades and uninstallation. Stop active sessions, restore app-managed displays, remove owned shortcuts and mappings, offer settings removal and preserve shared drivers and unrelated ADB installations.
+- [ ] Prepare GitHub release assets including the Windows installer, portable ZIP, Android APK, CLI ZIP, checksums and third-party notices. Publish screenshots, a quick start, troubleshooting, hardware compatibility, release notes, security reporting and contributor guidance.
+
+**Verify** on a clean Windows installation. Have a first-time user install, authorize, extend, reconnect and stop using only the shipped UI and instructions. Repeat in mirror mode. Verify offline operation after setup, upgrade from the previous candidate and uninstall cleanly.
+
+<a id="performance"></a>
+### Performance and release checks
+
+These are proposed targets. Record measured results for each candidate using the same PC, tablet, workload, resolution, encoder and warm-up period as the baseline. Use a moving desktop for throughput tests and a static desktop for idle measurements.
+
+| Measure | Target | How to check |
+| --- | --- | --- |
+| Video | Native 1920×1200, 10 Mbps target, up to 30 fps | Confirm hardware encoding, sharp text, cursor and touch. Exercise software fallback separately. |
+| Android memory | Median streaming PSS ≤95 MB and ≤6 MB above the measured baseline | Sample `dumpsys meminfo org.oldtabletdisplay.viewer` repeatedly after warm-up. Investigate sustained readings over 100 MB or continuous growth. |
+| Android rendering | Zero new frame copies and zero decorative animation during video | Inspect the decoder-to-surface path and profile the release APK. |
+| Windows UI overhead | Under 1% idle CPU on the test PC and under 100 MB additional memory | Compare CLI, hidden tray, visible opaque GUI and visible glass GUI under matching workloads. |
+| Latency | Less than one additional frame relative to Phase 3 | Compare repeated input-to-display measurements. At 30 fps one frame is about 33 ms. |
+| Glass effects | Meet the same latency and resource targets as the opaque UI | Compare capture rate, GPU utilization and encoder load. Default to opaque surfaces if effects cause a regression. |
+| USB recovery | Resume within 5 seconds after ADB becomes available under normal conditions | Time ten unplug/replug cycles and verify video and touch each time. |
+| Lifecycle | 20 Start/Stop cycles and a two-hour stream | Check ports, worker counts, memory, display restoration and held-button cleanup. |
+| Onboarding | Zero terminal commands for the end user | Observe an independent first-time setup on a clean Windows account. |
+
+### Later candidates
+
+Revisit Wi-Fi, audio, multiple tablets, stylus pressure, HEVC/AV1, high-refresh streaming, automatic updates and alternatives to USB debugging after v1.0. Keep custom display driver development, cloud accounts and remote internet access outside Phase 4.
