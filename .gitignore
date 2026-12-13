@@ -1,5 +1,6 @@
 REF/
 /host/target/
+/desktop/target/
 /android/.gradle/
 /android/.kotlin/
 /android/local.properties
