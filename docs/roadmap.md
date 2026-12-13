@@ -84,6 +84,8 @@ Work down the table in order, or follow the prerequisites for independent work. 
 <a id="4b"></a>
 ### 4B · Define the visual design and application identity
 
+**In review.** Open the [interactive preview](design/index.html) locally to compare all three concepts. The [design notes](design/README.md) cover the controls, setup flow, tablet view and remaining checks. The [editable icon](../assets/display.svg) is a draft. No final direction has been approved.
+
 - [ ] Compare Frosted Graphite, Native Fluent and Minimal OLED concepts for the Windows control window, first-run wizard and Android waiting screen. Start with Frosted Graphite and familiar Windows controls.
 - [ ] Document shared colors, typography, spacing, focus indicators, light/dark themes, high contrast and reduced motion. Try graphite `#101218`, cyan `#58D8FA`, indigo `#8B93FF` and mint `#52DEAA`. Use Segoe UI on Windows and system Roboto on Android. Pair status colors with text.
 - [ ] Create an original two-display icon with a USB connection motif. Keep the editable master in `assets/` and export Windows application, installer and tray sizes plus Android adaptive, legacy and monochrome variants.
