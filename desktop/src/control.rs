@@ -55,6 +55,15 @@ fn discover(selected: Option<String>) -> Discovery {
             Some("Check tools/adb beside the app. Restore the tools folder and refresh.".into());
         return d;
     };
+    inspect(d, devices, selected, |id| adb.viewer_version(id))
+}
+
+fn inspect(
+    mut d: Discovery,
+    devices: Vec<host::Device>,
+    selected: Option<String>,
+    version: impl FnOnce(&str) -> std::io::Result<Option<u64>>,
+) -> Discovery {
     d.devices = devices;
     d.target = selected.or_else(|| match d.devices.as_slice() {
         [only] => Some(only.serial.clone()),
@@ -96,7 +105,7 @@ fn discover(selected: Option<String>) -> Discovery {
                 .rev()
                 .collect::<String>();
             d.device = format!("USB tablet  ·  …{suffix}");
-            match adb.viewer_version(&dev.serial) {
+            match version(&dev.serial) {
                 Ok(version) => {
                     let action = Viewer::for_version(version);
                     d.viewer = Some(action);
@@ -323,8 +332,14 @@ impl Control {
                 && let EventKind::Log(line) = event.kind
             {
                 // Keep ADB text with potentially identifying device data out of logs.
-                if !line.starts_with("Waiting for USB tablet") {
+                if !line.starts_with("USB mapping failed:")
+                    && !line.starts_with("USB cleanup skipped:")
+                {
                     self.record(line);
+                } else if line.starts_with("USB mapping failed:") {
+                    self.record("USB mapping failed. Check for another app using tablet ports 7000 or 7001.".into())
+                } else {
+                    self.record("Could not confirm USB cleanup. Reconnect the tablet.".into())
                 }
             }
         }
@@ -366,6 +381,10 @@ impl Control {
                     .unwrap_or("Open the Android viewer, then start the display."),
             ),
             CheckingPrerequisites => ("Starting", "Checking display and USB setup…"),
+            SetupRequired if self.found.viewer.is_some() => (
+                "USB mapping failed",
+                "Check for another app redirecting ports 7000 or 7001 on this tablet.",
+            ),
             SetupRequired => (
                 "Setup required",
                 self.found
@@ -417,6 +436,52 @@ impl Drop for Control {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn only_query_the_explicit_tablet_when_multiple_are_connected() {
+        let device = |s: &str| host::Device {
+            serial: s.into(),
+            state: "device".into(),
+        };
+        let devices = vec![device("left"), device("right")];
+        let d = inspect(Discovery::default(), devices.clone(), None, |_| {
+            panic!("ambiguous target")
+        });
+        assert_eq!(d.target, None);
+        assert_eq!(d.viewer, None);
+        let d = inspect(Discovery::default(), devices, Some("right".into()), |s| {
+            assert_eq!(s, "right");
+            Ok(None)
+        });
+        assert_eq!(d.viewer, Some(Viewer::Install));
+        let d = inspect(Discovery::default(), vec![device("left")], d.target, |_| {
+            panic!("wrong tablet")
+        });
+        assert_eq!(d.viewer, None);
+        assert_eq!(d.device, "Selected tablet disconnected");
+    }
+
+    #[test]
+    fn setup_hints_for_unavailable_devices() {
+        for (state, label) in [
+            ("", "No tablet connected"),
+            ("offline", "Tablet offline"),
+            ("unauthorized", "Authorization needed"),
+        ] {
+            let devices = if state.is_empty() {
+                vec![]
+            } else {
+                vec![host::Device {
+                    serial: "usb".into(),
+                    state: state.into(),
+                }]
+            };
+            let d = inspect(Discovery::default(), devices, None, |_| panic!("not ready"));
+            assert_eq!(d.device, label);
+            assert!(d.viewer.is_none());
+            assert!(d.hint.is_some());
+        }
+    }
+
     #[test]
     fn viewer_actions_never_downgrade() {
         assert_eq!(Viewer::for_version(None), Viewer::Install);
