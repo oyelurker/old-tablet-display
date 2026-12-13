@@ -50,7 +50,12 @@ impl Drop for Workers<'_> {
     }
 }
 
-pub(super) fn run(session: &Session, mut options: Config, ports: [u16; 2]) -> Result<()> {
+pub(super) fn run(
+    session: &Session,
+    mut options: Config,
+    ports: [u16; 2],
+    target: touch::Target,
+) -> Result<()> {
     if session.stopped() {
         return Ok(());
     }
@@ -86,7 +91,6 @@ pub(super) fn run(session: &Session, mut options: Config, ports: [u16; 2]) -> Re
         session,
         handles: Vec::new(),
     };
-    let target = touch::Target::new(session);
     let input = target.clone();
     let (ready, startup) = std::sync::mpsc::sync_channel(1);
     workers.spawn("touch listener", move |s| {

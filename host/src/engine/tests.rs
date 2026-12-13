@@ -136,6 +136,11 @@ fn stop_during_stream_and_drag() -> Result<()> {
     touch.write_all(&[0, 0, 0, 0, 0, 0, 1, 0, 128, 0, 128, 0])?;
     let pressed = || crate::touch::TEST_BUTTON.load(std::sync::atomic::Ordering::SeqCst);
     until(&engine, |_| pressed());
+    engine.set_touch_enabled(false);
+    assert!(!pressed());
+    engine.set_touch_enabled(true);
+    touch.write_all(&[0, 0, 0, 0, 0, 0])?;
+    until(&engine, |_| pressed());
     assert_eq!(engine.snapshot().status, Status::Streaming);
     eprintln!("Stream test {:?}", engine.snapshot());
     engine.stop()?;

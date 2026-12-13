@@ -16,6 +16,7 @@ use std::{
 pub struct Config {
     pub monitor: Option<u32>,
     pub skip_adb: bool,
+    pub touch_enabled: bool,
     pub auto_display: bool,
     pub software: bool,
     pub width: Option<usize>,
@@ -27,6 +28,7 @@ impl Default for Config {
         Self {
             monitor: None,
             skip_adb: false,
+            touch_enabled: true,
             auto_display: false,
             software: false,
             width: None,
@@ -209,6 +211,7 @@ impl Session {
 pub struct Engine {
     session: Session,
     worker: Option<JoinHandle<()>>,
+    input: Option<crate::touch::Target>,
 }
 impl Engine {
     /// Bounded, best-effort notifications. Refresh snapshot after lag and filter by session ID.
@@ -242,11 +245,14 @@ impl Engine {
             s.view.status = Status::CheckingPrerequisites
         });
         self.session = session.clone();
+        let input = crate::touch::Target::new(&session);
+        input.set_enabled(config.touch_enabled);
+        self.input = Some(input.clone());
         let worker = thread::Builder::new()
             .name("display engine".into())
             .spawn(move || {
                 match std::panic::catch_unwind(|| {
-                    worker::run(&session, config, ports).map_err(|e| e.to_string())
+                    worker::run(&session, config, ports, input).map_err(|e| e.to_string())
                 }) {
                     Ok(Ok(())) => {}
                     Ok(Err(e)) => session.failure(e),
@@ -276,12 +282,19 @@ impl Engine {
         }
         Ok(id)
     }
+    /// Disable injection immediately, including releasing a held button.
+    pub fn set_touch_enabled(&self, enabled: bool) {
+        if let Some(input) = &self.input {
+            input.set_enabled(enabled);
+        }
+    }
     pub fn request_stop(&self) {
         if self.running() && !self.session.stopped() {
             self.session.cancel()
         }
     }
     fn join(&mut self) -> Result<()> {
+        self.input = None;
         if let Some(h) = self.worker.take() {
             h.join().map_err(|_| "engine worker panicked")?;
         }
