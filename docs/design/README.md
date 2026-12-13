@@ -10,7 +10,7 @@ Switch designs while keeping the same screen open. Try Mirror, change the qualit
 | Native Fluent | Neutral surfaces, compact corners and separated Windows-style rows | Flat charcoal background | Familiar controls with less distinction between products. |
 | Minimal OLED | Black background, thin dividers and mint action | Black canvas with no decorative gradient | Fewer visual layers. On LCD tablets black pixels still require a backlight. |
 
-**Preferred direction.** Frosted Graphite is the working design. Use Finish to compare Liquid Glass and Opaque. The glass preview uses a single blurred window, reflected edges and layered gradients. The tablet uses static highlights without backdrop blur. High contrast and reduced transparency use opaque surfaces. Keep the native default opaque until performance is measured. The finish and icon still need approval.
+**Approved direction.** Use Frosted Graphite. Use Finish to compare Liquid Glass and Opaque. The glass preview uses a single blurred window, reflected edges and layered gradients. The tablet uses static highlights without backdrop blur. High contrast and reduced transparency use opaque surfaces. Keep the native default opaque until performance is measured. The [icon master](../../assets/display.svg) is shared across platforms.
 
 ## Shared rules
 
@@ -26,4 +26,4 @@ Switch designs while keeping the same screen open. Try Mirror, change the qualit
 
 Chrome simulations covered all three screens at 100%, 125%, 150% and 200% device scale. For Frosted Graphite, keyboard checks covered mode selection, the four setup steps, focus returning to Start Display and opening help at 1920 × 1200. Dark, light and high contrast passed those checks. Reduced motion removed button transitions. Reduced transparency and forced colors removed the window blur.
 
-Before closing 4B, review the finish and small icon sizes, export the Windows and Android icon variants, prototype native Mica and Android XML styling, then verify actual Windows scaling and tablet readability. Check text and focus contrast on light and dark backgrounds. Compare opaque and glass overhead against the [roadmap targets](../roadmap.md#performance) before enabling native glass by default.
+The [verification report](verification.md) records the approved design, native material measurements, icon checks and physical tablet results. Use the opaque fallback until the production app passes GPU and latency checks.
