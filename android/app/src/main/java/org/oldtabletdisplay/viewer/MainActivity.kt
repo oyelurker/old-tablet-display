@@ -1,7 +1,6 @@
 package org.oldtabletdisplay.viewer
 
 import android.app.Activity
-import android.graphics.Color
 import android.os.Bundle
 import android.view.Gravity
 import android.view.SurfaceHolder
@@ -9,13 +8,13 @@ import android.view.SurfaceView
 import android.view.View
 import android.view.WindowManager
 import android.widget.FrameLayout
-import android.widget.TextView
+import android.widget.Button
 import java.util.concurrent.Executors
 
 class MainActivity : Activity(), SurfaceHolder.Callback {
     private val worker = Executors.newSingleThreadExecutor()
     private lateinit var view: SurfaceView
-    private lateinit var waiting: TextView
+    private lateinit var waiting: View
     private var client: StreamClient? = null
 
     override fun onCreate(state: Bundle?) {
@@ -27,11 +26,14 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         view.setOnTouchListener { surface, event ->
             waiting.visibility == View.GONE && client?.touch?.onTouch(surface, event) == true
         }
-        waiting = TextView(this).apply {
-            text = "Waiting for USB host..."
-            gravity = Gravity.CENTER
-            setTextColor(Color.LTGRAY)
-            setBackgroundColor(Color.BLACK)
+        waiting = layoutInflater.inflate(R.layout.waiting, null)
+        val help = waiting.findViewById<View>(R.id.instructions)
+        waiting.findViewById<Button>(R.id.help).apply {
+            setOnClickListener {
+                val expand = help.visibility != View.VISIBLE
+                help.visibility = if (expand) View.VISIBLE else View.GONE
+                setText(if (expand) R.string.hide_help else R.string.show_help)
+            }
         }
         setContentView(FrameLayout(this).apply {
             addView(view)

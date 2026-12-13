@@ -41,7 +41,7 @@ Work down the table in order, or follow the prerequisites for independent work. 
 | Done | Milestone | Requires | Deliverable |
 | --- | --- | --- | --- |
 | [ ] | [4A · Shared engine](#4a) | Phase 3 | Restartable Rust library and compatible CLI |
-| [ ] | [4B · Design and identity](#4b) | Phase 3 | Approved layouts, icon and design rules |
+| [x] | [4B · Design and identity](#4b) | Phase 3 | Approved layouts, icon and design rules |
 | [ ] | [4C · Windows desktop app](#4c) | 4A, 4B | Working GUI and tray on the existing test setup |
 | [ ] | [4D · USB onboarding](#4d) | 4C | Device discovery, local ADB and viewer installation |
 | [ ] | [4E · Display setup](#4e) | 4C | Guided driver setup and safe layout restoration |
@@ -84,10 +84,12 @@ Work down the table in order, or follow the prerequisites for independent work. 
 <a id="4b"></a>
 ### 4B · Define the visual design and application identity
 
-- [ ] Compare Frosted Graphite, Native Fluent and Minimal OLED concepts for the Windows control window, first-run wizard and Android waiting screen. Start with Frosted Graphite and familiar Windows controls.
-- [ ] Document shared colors, typography, spacing, focus indicators, light/dark themes, high contrast and reduced motion. Try graphite `#101218`, cyan `#58D8FA`, indigo `#8B93FF` and mint `#52DEAA`. Use Segoe UI on Windows and system Roboto on Android. Pair status colors with text.
-- [ ] Create an original two-display icon with a USB connection motif. Keep the editable master in `assets/` and export Windows application, installer and tray sizes plus Android adaptive, legacy and monochrome variants.
-- [ ] Prototype optional Windows Mica with an opaque fallback. On Android use static XML gradients, vector artwork and subtle highlights. Limit transitions to roughly 160–240 ms and stop decorative animation during streaming.
+**Approved on 13 December 2026.** Frosted Graphite with Liquid Glass accents, the two-display icon and the Android waiting screen were approved at `ded5922`. See the [preview](design/index.html), [design rules](design/README.md) and [verification report](design/verification.md). On the SM-T515, matched cold-start median streaming PSS was 89.8 MiB versus 90.2 MiB for the installed original viewer. Native Mica remains optional. Keep the default opaque until reliable GPU and end-to-end latency measurements pass in the actual desktop app.
+
+- [x] Compare Frosted Graphite, Native Fluent and Minimal OLED concepts for the Windows control window, first-run wizard and Android waiting screen. Start with Frosted Graphite and familiar Windows controls.
+- [x] Document shared colors, typography, spacing, focus indicators, light/dark themes, high contrast and reduced motion. Try graphite `#101218`, cyan `#58D8FA`, indigo `#8B93FF` and mint `#52DEAA`. Use Segoe UI on Windows and system Roboto on Android. Pair status colors with text.
+- [x] Create an original two-display icon with a USB connection motif. Keep the editable master in `assets/` and export Windows application, installer and tray sizes plus Android adaptive, legacy and monochrome variants.
+- [x] Prototype optional Windows Mica with an opaque fallback. On Android use static XML gradients, vector artwork and subtle highlights. Limit transitions to roughly 160–240 ms and stop decorative animation during streaming.
 
 **Design resources.** Evaluate Superdesign for concepts, [Impeccable](https://www.skills.sh/pbakaus/impeccable/impeccable) for visual review, [Desktop UI Design](https://www.skills.sh/bateau84/skills/desktop-ui-design) for window behavior and [Android Design Guidelines](https://www.skills.sh/ehmo/platform-design-skills/android-design-guidelines) for mobile conventions. These are optional design aids.
 

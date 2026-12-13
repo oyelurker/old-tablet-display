@@ -1,0 +1,8 @@
+<resources>
+    <color name="display_background">#101218</color>
+    <string name="waiting_title">Waiting for USB host…</string>
+    <string name="waiting_hint">Connect your tablet and select Start Display on your PC.</string>
+    <string name="show_help">Connection help ＋</string>
+    <string name="hide_help">Hide help −</string>
+    <string name="instructions">Use a USB data cable. Enable USB debugging in Developer options, then allow this computer when prompted. If you use the terminal, start the Windows host.</string>
+</resources>

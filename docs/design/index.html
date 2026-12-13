@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Old Tablet Display · Phase 4B</title>
+<link rel="icon" href="../../assets/display.svg">
+<link rel="stylesheet" href="preview.css">
+<link rel="stylesheet" href="glass.css">
+<body>
+<header><strong>Old Tablet Display</strong><span>4B &nbsp; / &nbsp; Interactive prototype</span></header>
+<nav aria-label="Preview">
+<label>Design<select id="design"><option value="graphite">Frosted Graphite</option><option value="fluent">Native Fluent</option><option value="oled">Minimal OLED</option></select></label>
+<div class="tabs" role="group" aria-label="Screen"><button data-view="control">Controls</button><button data-view="wizard">Setup</button><button data-view="tablet">Tablet</button></div>
+<label>Theme<select id="theme"><option>Dark</option><option>Light</option><option>High contrast</option></select></label>
+<label id="finish">Finish<select id="material"><option value="glass">Liquid Glass</option><option value="solid">Opaque</option></select></label>
+</nav>
+<main>
+<article id="window">
+<div class="titlebar"><img src="../../assets/display.svg" alt="" width="24" height="24">Old Tablet Display<span class="caption" aria-hidden="true">—　 □　 ×</span></div>
+<section id="control">
+<div class="heading"><h1>Display</h1><span class="status" role="status" id="status">Ready</span></div>
+<div class="hero">
+<svg viewBox="0 0 330 152" role="img" aria-label="Windows display connected to a tablet via USB">
+<defs><linearGradient id="wall" x2="1" y2="1"><stop stop-color="#203258"/><stop offset="1" stop-color="#091324"/></linearGradient>
+<linearGradient id="wave" x2="1" y2=".25"><stop stop-color="#4560c8"/><stop offset=".55" stop-color="#9097ff"/><stop offset="1" stop-color="#52e1f9"/></linearGradient>
+<pattern id="lines" width="3" height="3" patternUnits="userSpaceOnUse"><path d="M0 0V3" stroke="#fff" stroke-opacity=".14"/></pattern>
+<g id="scene"><rect width="180" height="108" fill="url(#wall)"/><path d="M0 80Q33 97 81 51T180 15V108H0Z" fill="url(#wave)"/><path d="M0 96C78 132 98 17 180 36V108H0Z" fill="#233568"/><path d="M0 105C87 118 93 32 180 46V108H0Z" fill="#121b39"/><path d="M0 78Q33 95 81 49T180 13" fill="none" stroke="#bdfaff"/><rect width="180" height="108" fill="url(#lines)"/></g></defs>
+<path d="M93 114v19m-27 1h54" stroke="#8696ad" stroke-width="5" stroke-linecap="round"/>
+<rect x="1" y="5" width="190" height="118" rx="8" fill="#10131d" stroke="#8d9db7"/>
+<use href="#scene" x="6" y="10"/>
+<path d="M190 80h12q7 0 7 7v10q0 7 7 7h14" fill="none" stroke="var(--accent)" stroke-width="2" stroke-dasharray="4 3"/>
+<rect x="225" y="60" width="104" height="73" rx="8" fill="#10131d" stroke="#8d9db7"/>
+<use href="#scene" transform="translate(231 66) scale(.51 .56)"/>
+</svg>
+<div><small>USB DEVICE</small><h2>Samsung SM-T515</h2><p>1920 × 1200 · Landscape</p><p id="detail">Viewer connected</p></div>
+</div>
+<div class="row"><b>Display mode</b><div class="tabs" role="group" aria-label="Display mode"><button id="extend" aria-pressed="true">Extend</button><button id="mirror" aria-pressed="false">Mirror</button></div></div>
+<label class="row"><b>Quality</b><select id="quality"><option>High · Native, 30 fps</option><option>Balanced · 1440 × 900, 30 fps</option><option>Battery saver · 1280 × 800, 24 fps</option></select></label>
+<div class="row"><label><input type="checkbox" checked id="touch">Touch input</label><label title="Switch to Extend on start and PC screen only on stop"><input type="checkbox" id="auto">Automatic display switching</label></div>
+<footer><p id="note">Using the current Windows layout</p><button class="primary" id="start">Start Display</button></footer>
+</section>
+<section hidden id="wizard">
+<small id="step"></small><h1 id="headline"></h1><p id="intro"></p>
+<div class="guide"><img src="../../assets/display.svg" alt="" width="64" height="64"><div><h2 id="action"></h2><p id="help"></p></div></div>
+<footer><button id="back">Back</button><button id="next" class="primary">Next</button></footer>
+</section>
+</article>
+<section hidden id="tablet">
+<img src="../../assets/display.svg" alt="" width="80" height="80">
+<h1>Waiting for USB host…</h1><p>Connect your tablet and select Start Display on your PC.</p>
+<details><summary>Connection help</summary>Use a USB data cable, enable USB debugging and allow this computer when prompted.</details>
+</section>
+</main>
+<aside>Preview only · Sample device and stream data · No changes to your PC or tablet
+<a id="full" hidden href="?tablet" target="_blank" rel="noopener">Open tablet at full size</a></aside>
+<script src="preview.js"></script>
+</body></html>
