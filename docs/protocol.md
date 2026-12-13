@@ -17,7 +17,7 @@ Dimensions are encoded image pixels. For 1280×720 the config payload begins `05
 
 A session begins with config then an IDR. New parameters trigger fresh config and an IDR. The host emits Constrained Baseline with zero B-frames. Android assigns monotonic local timestamps and renders immediately. No application playback queue is maintained.
 
-The host acquires the latest DXGI image only when ready to encode. While writing, desktop changes accumulate in DXGI and intermediate captures are skipped. A stalled packet write has a 200 ms budget. Failure ends the session because discarding a partial packet would corrupt framing. The viewer reconnects after 500 ms while the surface exists. A new session creates a fresh encoder and decoder.
+The host acquires the latest DXGI image only when ready to encode. While writing, desktop changes accumulate in DXGI and intermediate captures are skipped. A stalled packet write has a 200 ms budget. Failure ends the session because discarding a partial packet would corrupt framing. While the surface exists, the viewer retries after 500 ms, then 1 s, then every 2 s. The first frame sent to the surface resets the delay and hides the waiting message. A new session creates a fresh encoder and decoder.
 
 ## Touch (Android to Windows)
 

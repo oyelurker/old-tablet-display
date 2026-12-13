@@ -56,7 +56,13 @@ The host lists active DXGI outputs with the primary first, then other outputs by
 
 Check that both reverse mappings appear. Tap targets near each corner of the video, drag a window by its title bar, and release. Check that touches in any letterbox margins have no effect and that a second finger does not take over a drag.
 
-For manual setup run `adb reverse tcp:7000 tcp:7000` and `adb reverse tcp:7001 tcp:7001` before starting the host with `--skip-adb`. After unplugging USB, restore both mappings or restart the host. Use Ctrl+C to stop the host and remove the mappings with `adb reverse --remove tcp:7000` and `adb reverse --remove tcp:7001`.
+By default the host checks `adb -d reverse --list` every two seconds and repairs missing or incorrect mappings on the single USB device. Unplug the cable with the viewer open. The tablet should show "Waiting for USB host..." until video resumes. Reconnect, check both mappings again and repeat the drag test without restarting either app.
+
+For manual setup run `adb reverse tcp:7000 tcp:7000` and `adb reverse tcp:7001 tcp:7001` before starting the host with `--skip-adb`. This disables the watcher, so restore both mappings manually after each replug. Ctrl+C stops the host. To remove mappings afterwards, run `adb reverse --remove tcp:7000` and `adb reverse --remove tcp:7001`.
+
+## Optional display switching
+
+The host leaves Windows display settings alone by default. Run `.\host\target\release\old-tablet-display.exe --auto-display` to switch to Extend before monitor discovery and PC screen only on Ctrl+C, including while waiting for USB. This affects **all secondary displays**, even ones active before startup. Unplugging USB keeps Extend active for reconnection. After a forced termination, use Win+P to select PC screen only if needed.
 
 ## Video path
 
