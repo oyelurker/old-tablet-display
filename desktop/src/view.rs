@@ -1,0 +1,291 @@
+use eframe::egui::{self, Color32 as C, *};
+use old_tablet_display::{Monitor, Status};
+use tablet_display_desktop::control::Control;
+use tablet_display_desktop::settings::{Quality, Settings};
+
+pub fn appearance(ctx: &Context, light: bool) {
+    let mut style = if light {
+        Visuals::light()
+    } else {
+        Visuals::dark()
+    };
+    style.panel_fill = if light {
+        C::from_rgb(245, 248, 253)
+    } else {
+        C::from_rgb(16, 19, 31)
+    };
+    style.window_fill = style.panel_fill;
+    style.widgets.inactive.weak_bg_fill = if light {
+        C::from_rgb(220, 228, 240)
+    } else {
+        C::from_rgb(40, 47, 68)
+    };
+    style.selection.bg_fill = C::from_rgb(16, 106, 146);
+    style.widgets.hovered.bg_stroke = Stroke::new(1.5_f32, accent(light));
+    style.widgets.active.bg_stroke = Stroke::new(2_f32, accent(light));
+    style.override_text_color = Some(if light {
+        C::from_rgb(24, 39, 58)
+    } else {
+        C::from_rgb(235, 241, 252)
+    });
+    ctx.set_visuals(style);
+    ctx.style_mut(|s| {
+        s.spacing.interact_size = vec2(40., 30.);
+        s.spacing.item_spacing = vec2(10., 7.);
+        s.spacing.button_padding = vec2(12., 6.);
+        s.animation_time = 0.;
+        s.text_styles
+            .insert(TextStyle::Body, FontId::proportional(15.));
+        s.text_styles
+            .insert(TextStyle::Button, FontId::proportional(15.));
+    });
+}
+fn accent(light: bool) -> C {
+    if light {
+        C::from_rgb(0, 87, 123)
+    } else {
+        C::from_rgb(134, 238, 255)
+    }
+}
+
+fn monitor(m: Monitor) -> String {
+    let r = m.bounds;
+    format!(
+        "DISPLAY{}   ·   {} × {}{}",
+        m.number,
+        r.right - r.left,
+        r.bottom - r.top,
+        if m.primary() { "   Primary" } else { "" }
+    )
+}
+
+fn screens(ui: &mut Ui) {
+    let (r, _) = ui.allocate_exact_size(vec2(196., 96.), Sense::hover());
+    let p = ui.painter_at(r);
+    let at = |x, y| r.min + vec2(x, y);
+    let stroke = Stroke::new(2_f32, C::from_rgb(166, 181, 210));
+    p.line_segment([at(63., 76.), at(63., 89.)], stroke);
+    p.line_segment([at(44., 89.), at(82., 89.)], stroke);
+    for (x, y, w, h) in [(2., 4., 124., 74.), (110., 36., 82., 54.)] {
+        let rect = Rect::from_min_size(at(x, y), vec2(w, h));
+        p.rect_filled(rect, 6, C::from_rgb(9, 16, 34));
+        p.rect_stroke(rect, 6, stroke, StrokeKind::Inside);
+        for i in 0..20 {
+            let pts = (0..36)
+                .map(|j| {
+                    let t = j as f32 / 35.;
+                    let wave = 0.58 + 0.21 * (t * 4.3 + 0.7).sin() - i as f32 * 0.012;
+                    at(x + 6. + (w - 12.) * t, y + h * wave)
+                })
+                .collect::<Vec<_>>();
+            p.add(Shape::line(
+                pts,
+                Stroke::new(1.5_f32, C::from_rgb(65 + i * 3, 88 + i * 8, 238)),
+            ));
+        }
+    }
+}
+
+fn device(ui: &mut Ui, c: &Control) {
+    let light = c.prefs.light;
+    let card = if light {
+        C::from_rgb(222, 235, 249)
+    } else {
+        C::from_rgb(31, 42, 67)
+    };
+    egui::Frame::new()
+        .fill(card)
+        .stroke(Stroke::new(
+            1_f32,
+            if light {
+                C::from_rgb(157, 178, 202)
+            } else {
+                C::from_rgb(80, 104, 137)
+            },
+        ))
+        .corner_radius(18)
+        .inner_margin(14)
+        .show(ui, |ui| {
+            ui.set_min_width(ui.available_width());
+            ui.horizontal(|ui| {
+                if ui.available_width() > 535. {
+                    screens(ui);
+                    ui.add_space(14.);
+                }
+                ui.vertical(|ui| {
+                    let (status, hint) = c.status();
+                    ui.label(RichText::new(status).strong().color(accent(light)));
+                    ui.label(RichText::new(&c.found.device).size(21.).strong());
+                    if c.view.status == Status::Streaming {
+                        let size = c
+                            .view
+                            .output_size
+                            .map(|(w, h)| format!("{w} × {h}"))
+                            .unwrap_or_default();
+                        ui.label(format!(
+                            "{size}   ·   {:.1} fps   ·   {:.2} Mbps measured",
+                            c.view.stats.fps,
+                            c.view.stats.bps as f64 / 1e6
+                        ));
+                    } else {
+                        ui.label(hint);
+                    }
+                });
+            });
+        });
+}
+
+fn quality(ui: &mut Ui, s: &mut Settings) {
+    ui.horizontal_wrapped(|ui| {
+        ui.strong("Quality");
+        egui::ComboBox::from_id_salt("preset")
+            .selected_text(s.quality.name())
+            .width(148.)
+            .show_ui(ui, |ui| {
+                for q in [
+                    Quality::High,
+                    Quality::Balanced,
+                    Quality::BatterySaver,
+                    Quality::Custom,
+                ] {
+                    ui.selectable_value(&mut s.quality, q, q.name());
+                }
+            });
+        if let Ok(cfg) = s.config() {
+            let size = match (cfg.max_long_edge, cfg.width, cfg.height) {
+                (Some(edge), _, _) => format!("{edge}px long edge"),
+                (_, Some(w), Some(h)) => format!("{w} × {h}"),
+                _ => "Native".into(),
+            };
+            ui.label(format!(
+                "{size}   ·   {} Mbps target   ·   {} fps max",
+                cfg.rate.bps / 1_000_000,
+                cfg.rate.fps
+            ));
+        }
+    });
+    if s.quality == Quality::Custom {
+        ui.horizontal_wrapped(|ui| {
+            ui.label("Width");
+            ui.add(DragValue::new(&mut s.width).range(2..=4096).speed(2.));
+            ui.label("Height");
+            ui.add(DragValue::new(&mut s.height).range(2..=4096).speed(2.));
+            ui.add(DragValue::new(&mut s.mbps).range(1..=100).suffix(" Mbps"));
+            ui.add(DragValue::new(&mut s.fps).range(1..=120).suffix(" fps"));
+        });
+    }
+}
+
+pub fn dashboard(ui: &mut Ui, c: &mut Control, identify: &mut bool) {
+    let active = c.active();
+    device(ui, c);
+    ui.add_space(4.);
+    ui.horizontal_wrapped(|ui| {
+        ui.strong("Display");
+        let selected = match c.prefs.display {
+            None => c
+                .view
+                .display
+                .filter(|_| active)
+                .map(monitor)
+                .unwrap_or_else(|| "Automatic · prefer extended".into()),
+            Some(n) => c
+                .found
+                .displays
+                .iter()
+                .find(|m| m.number == n)
+                .copied()
+                .map(monitor)
+                .unwrap_or_else(|| format!("DISPLAY{n} · inactive")),
+        };
+        ui.add_enabled_ui(!active, |ui| {
+            ComboBox::from_id_salt("display")
+                .width(260.)
+                .selected_text(selected)
+                .show_ui(ui, |ui| {
+                    ui.selectable_value(&mut c.prefs.display, None, "Automatic · prefer extended");
+                    for &m in &c.found.displays {
+                        ui.selectable_value(&mut c.prefs.display, Some(m.number), monitor(m));
+                    }
+                });
+        });
+        if ui
+            .add_enabled(!c.found.displays.is_empty(), Button::new("Identify"))
+            .clicked()
+        {
+            *identify = true;
+        }
+        if ui.button("Refresh").clicked() {
+            c.refresh()
+        }
+    });
+    ui.separator();
+    ui.add_enabled_ui(!active, |ui| quality(ui, &mut c.prefs));
+    ui.separator();
+    ui.horizontal_wrapped(|ui| {
+        ui.checkbox(&mut c.prefs.touch, "Touch input");
+        ui.add_enabled(
+            !active,
+            Checkbox::new(&mut c.prefs.auto_display, "Switch to Extend automatically"),
+        );
+    });
+    if c.prefs.auto_display {
+        ui.label(
+            RichText::new(
+                "Stopping switches to PC screen only and disables ALL secondary displays.",
+            )
+            .strong(),
+        );
+    }
+    let touch = if !c.prefs.touch {
+        "Off"
+    } else if c.view.touch_connected {
+        "Connected"
+    } else {
+        "Waiting"
+    };
+    let encoder = c.view.encoder.unwrap_or(if c.prefs.hardware {
+        "Prefer hardware"
+    } else {
+        "Software"
+    });
+    ui.label(format!("Touch: {touch}     ·     Encoder: {encoder}"));
+}
+
+pub fn options(ui: &mut Ui, c: &mut Control) {
+    ui.heading("Settings");
+    ui.add_enabled(
+        !c.active(),
+        Checkbox::new(
+            &mut c.prefs.hardware,
+            "Prefer hardware encoding (fall back to software)",
+        ),
+    );
+    ui.checkbox(&mut c.prefs.light, "Light theme");
+    ui.separator();
+    ui.strong("When you open Old Tablet Display");
+    ui.checkbox(&mut c.prefs.start_hidden, "Start in the system tray");
+    ui.checkbox(&mut c.prefs.start_stream, "Start streaming on launch");
+    ui.checkbox(
+        &mut c.prefs.close_to_tray,
+        "Keep running in the tray when the window closes",
+    );
+    ui.label("Use Exit in the tray menu to stop the display and quit.");
+    ui.separator();
+    ui.label("Settings and recent logs are stored in %LOCALAPPDATA%\\OldTabletDisplay.");
+}
+
+pub fn diagnostics(ui: &mut Ui, c: &Control) {
+    ui.heading("Diagnostics");
+    if let Some(error) = &c.view.error {
+        ui.label(error);
+    }
+    if ui.button("Copy session log").clicked() {
+        ui.ctx()
+            .copy_text(c.logs.iter().cloned().collect::<Vec<_>>().join("\n"));
+    }
+    ui.label("Recent activity · newest first · Unix timestamps");
+    for line in c.logs.iter().rev() {
+        ui.monospace(line);
+    }
+}
