@@ -4,7 +4,7 @@ Stream a Windows desktop output over USB to a fullscreen Android tablet. To use 
 
 ## Build
 
-Use Windows x64 with stable MSVC Rust, Visual Studio C++ build tools and a Windows SDK. Install Android Platform Tools on PATH, Android SDK Platform 36, Build Tools 35.0.0, and JDK 17 or 21. Set ANDROID_HOME and JAVA_HOME in the build shell.
+Use Windows x64 with stable MSVC Rust, Visual Studio C++ build tools and a Windows SDK. Install Android SDK Platform 36, Build Tools 35.0.0 and JDK 17 or 21. The CLI also needs Android Platform Tools on PATH. Set ANDROID_HOME and JAVA_HOME in the build shell.
 
 From the repository root in PowerShell run
 
@@ -17,18 +17,22 @@ cargo build --release --locked --manifest-path host/Cargo.toml
 
 ## Windows desktop preview
 
-The Phase 4C desktop app uses the same Rust engine, Android viewer, ADB installation and virtual display driver as the CLI. Build the GUI from the repository root with the Windows SDK resource compiler installed.
+The Phase 4D preview uses an app-local ADB client and development viewer. After building the Android APK above, run these commands from the repository root with Python 3.10+, a Windows tar.exe with Zstandard support and the Windows SDK resource compiler installed. The first staging run downloads [pinned MSYS2 components](desktop/ADB-NOTICE.md) and checks their SHA-256 hashes. Re-run staging after changing the APK or cleaning the target directory.
 
 ```powershell
 cargo test --locked --manifest-path desktop/Cargo.toml
 cargo build --release --locked --manifest-path desktop/Cargo.toml
+python desktop/stage.py
 .\desktop\target\release\tablet-display-desktop.exe
 ```
 
-1. Stop the CLI first. Both hosts use loopback ports 7000 and 7001. Connect one authorized USB tablet and open the viewer.
-2. Use **Identify** to check which desktop will appear on the tablet. **Automatic** prefers a secondary output and mirrors the main screen if it is the only active display. Choosing a specific DISPLAY number prevents fallback to another screen. Refresh after changing the layout.
-3. Choose a quality profile and click **Start Display**. High uses native dimensions. Balanced and Battery saver cap the longer edge at 1440 and 1280 pixels. Custom sets both dimensions explicitly. Measured rates can fall to zero when nothing changes.
-4. **Stop Display** ends the session. Turning off touch also releases an active drag. Closing the window can keep the session in the notification area. Click the tray icon or run the executable again to reopen. Right-click the icon for Open, Start Display, Stop Display and Exit.
+Keep the generated tools folder beside the executable. A staged app needs no Python, Gradle or ADB on PATH. Use `python desktop/stage.py --profile debug` for debug builds.
+
+1. Stop the CLI first. Both hosts use loopback ports 7000 and 7001. Connect an unlocked tablet. Expand **USB setup and driver help** to enable debugging and authorize the PC. Choose a tablet if several are connected. Stop the session before switching tablets.
+2. Choose **Install Viewer** or **Update Viewer**, confirm the tablet and approve any Android prompt. Then choose **Open Viewer**. Version 0.1.1 or newer offers Open directly. A signing-key conflict requires a build signed with the original key. The app never uninstalls the viewer.
+3. Use **Identify** to check which desktop will appear on the tablet. **Automatic** prefers a secondary output and mirrors the main screen if it is the only active display. Choosing a specific DISPLAY number prevents fallback to another screen. Refresh after changing the layout.
+4. Choose a quality profile and click **Start Display**. High uses native dimensions. Balanced and Battery saver cap the longer edge at 1440 and 1280 pixels. Custom sets both dimensions explicitly. Measured rates can fall to zero when nothing changes.
+5. **Stop Display** ends the session. Turning off touch also releases an active drag. Closing the window can keep the session in the notification area. Click the tray icon or run the executable again to reopen. Right-click the icon for Open, Start Display, Stop Display and Exit.
 
 **Switch to Extend automatically** is off by default. With it enabled, stopping switches Windows to PC screen only and disables **all** secondary displays. Leave it off to preserve the current Windows layout.
 

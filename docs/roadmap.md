@@ -98,7 +98,7 @@ Work down the table in order, or follow the prerequisites for independent work. 
 <a id="4c"></a>
 ### 4C · Ship a working Windows control window and tray
 
-**In progress.** The [desktop preview](../README.md#windows-desktop-preview) runs on the existing Phase 3 setup. Keep one authorized tablet connected. The app discovers it again on launch. Multiple-device selection belongs to 4D.
+**In progress.** The original 4C build used the Phase 3 setup. The [desktop preview](../README.md#windows-desktop-preview) now includes the 4D USB workflow.
 
 - [x] Build a resizable single-instance desktop app with a starting size around 760×540 logical pixels. Use the existing Phase 3 ADB and driver setup for this milestone. Keep the release GUI console-free.
 - [x] Show the selected device, connection state, display, quality, automatic display toggle and one primary Start/Stop button. Show touch and encoder status. Distinguish measured FPS and bitrate from configured limits, especially on a static desktop.
@@ -137,13 +137,22 @@ Idle samples while waiting for USB used a three-second warm-up and eight seconds
 <a id="4d"></a>
 ### 4D · Manage ADB and guide tablet setup
 
-- [ ] Select a pinned, redistributable ADB build. Verify the executable, DLLs and linked dependencies individually. Record source revisions, hashes, licenses, attribution and required NOTICE files. Review [Android SDK terms §§3.4–3.5](https://developer.android.com/studio/terms) and the [AOSP ADB build](https://android.googlesource.com/platform/packages/modules/adb/%2B/refs/heads/main/Android.bp) before bundling.
-- [ ] Package `adb.exe`, `AdbWinApi.dll`, `AdbWinUsbApi.dll` and any additional dependencies required by that build under `tools/adb/`. Resolve the executable by absolute installation path. Test on a PC without Platform Tools.
-- [ ] Extend `host/src/adb.rs` to distinguish missing, unauthorized, offline and ready devices. Prompt for selection when several are present and target the selected serial consistently. Preserve replug recovery, coexist with other ADB users and clean up only app-owned mappings.
-- [ ] Guide the user through a data cable, Developer Options, USB debugging, computer authorization and OEM driver help. Offer **Install Viewer**, **Update Viewer** or **Open Viewer** according to the detected package and version. Require consent before installing.
-- [ ] Exercise installation with a development APK until 4F supplies the signed viewer. Handle signature conflicts explicitly and preserve user data unless the user chooses removal.
+- [x] Select a pinned, redistributable ADB build. Verify the executable, DLLs and linked dependencies individually. Record source revisions, hashes, licenses, attribution and required NOTICE files. Review [Android SDK terms §§3.4–3.5](https://developer.android.com/studio/terms) and the [AOSP ADB build](https://android.googlesource.com/platform/packages/modules/adb/%2B/refs/heads/main/Android.bp) before bundling.
+- [x] Package `adb.exe`, `AdbWinApi.dll`, `AdbWinUsbApi.dll` and any additional dependencies required by that build under `tools/adb/`. Resolve the executable by absolute installation path. Test on a PC without Platform Tools.
+- [x] Extend `host/src/adb.rs` to distinguish missing, unauthorized, offline and ready devices. Prompt for selection when several are present and target the selected serial consistently. Preserve replug recovery, coexist with other ADB users and clean up only app-owned mappings.
+- [x] Guide the user through a data cable, Developer Options, USB debugging, computer authorization and OEM driver help. Offer **Install Viewer**, **Update Viewer** or **Open Viewer** according to the detected package and version. Require consent before installing.
+- [x] Exercise installation with a development APK until 4F supplies the signed viewer. Handle signature conflicts explicitly and preserve user data unless the user chooses removal.
 
 **Verify** on a clean Windows account with no ADB on PATH. Cover an unauthorized tablet, missing USB driver, two devices, a pre-existing ADB server, missing or outdated viewer and USB replug. Confirm the selected tablet receives both mappings and the user can start video without a shell.
+
+#### Phase 4D preview verification
+
+- The [staging script](../desktop/stage.py) verifies ten MSYS2 archives, the x64 ADB executable, 57 DLLs and package licenses against the [lockfile](../desktop/adb.lock.json). See [component provenance](../desktop/ADB-NOTICE.md) for source versions and upstream notices. This is a local preview build. Review static library redistribution requirements before publishing binaries.
+- With only Windows and System32 on the child process PATH, the staged ADB 37.0.0 client used the existing server. A second test started and stopped a separate bundled server on port 15543. The original server stayed running.
+- On an authorized Samsung SM-T515, the desktop controller detected viewer 0.1.0, performed a consented in-place upgrade to 0.1.1 and opened it. Android reported version code 2. The release GUI streamed the moving test pattern on DISPLAY21 at 1920×1200 with Media Foundation. Both reverse mappings were present. USB replug recovered video and touch in the same session. Exit returned zero, left no reverse mappings, and freed ports 7000 and 7001. The test harness restored PC-only mode.
+- 17 host/CLI and six desktop tests passed. Three interactive host tests were excluded. Simulated cases covered no device, offline and unauthorized states, two tablets, target loss, absent and outdated viewers, signature errors and protection of existing or changed mappings.
+
+**Remaining physical checks.** Run on a fresh Windows account without Platform Tools, including missing OEM driver and first authorization, two physical tablets and a fresh viewer installation. The PATH-isolated test used the existing Windows account and USB driver. Keep the verification milestone open until these checks pass.
 
 <a id="4e"></a>
 ### 4E · Guide virtual display setup and restore the desktop
