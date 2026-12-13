@@ -221,13 +221,24 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let Some(instance) = Instance::claim()? else {
         return Ok(());
     };
-    let options = eframe::NativeOptions {
+    let mut options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_icon(platform::icon())
             .with_inner_size([760., 540.])
             .with_min_inner_size([480., 360.]),
         ..Default::default()
     };
+    // This control window never uploads the display stream to the UI GPU.
+    // Prefer small DX12 allocation blocks over throughput-oriented heaps.
+    options.wgpu_options.desired_maximum_frame_latency = Some(1);
+    if let eframe::egui_wgpu::WgpuSetup::CreateNew(setup) = &mut options.wgpu_options.wgpu_setup {
+        let descriptor = setup.device_descriptor.clone();
+        setup.device_descriptor = std::sync::Arc::new(move |adapter| {
+            let mut device = descriptor(adapter);
+            device.memory_hints = wgpu::MemoryHints::MemoryUsage;
+            device
+        });
+    }
     eframe::run_native(
         "Old Tablet Display",
         options,
