@@ -60,8 +60,11 @@ impl eframe::App for App {
         if let Some(tray) = &mut self.tray {
             tray.set_active(c.active());
             for cmd in tray.actions.try_iter() {
+                // Keep winit visibility in sync with the native wake-up, even
+                // when Start or Stop was selected from a hidden window.
+                open = true;
                 match cmd {
-                    Command::Open => open = true,
+                    Command::Open => {}
                     Command::Start if !self.exiting => c.start(),
                     Command::Stop => c.stop(),
                     Command::Exit => self.exiting = true,
