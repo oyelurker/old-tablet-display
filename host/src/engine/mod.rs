@@ -21,6 +21,8 @@ pub struct Config {
     /// Preset cap evaluated after Windows has applied the display topology.
     pub max_long_edge: Option<usize>,
     pub skip_adb: bool,
+    pub adb: crate::Adb,
+    pub serial: Option<String>,
     pub touch_enabled: bool,
     pub auto_display: bool,
     pub software: bool,
@@ -35,6 +37,8 @@ impl Default for Config {
             display_number: None,
             max_long_edge: None,
             skip_adb: false,
+            adb: Default::default(),
+            serial: None,
             touch_enabled: true,
             auto_display: false,
             software: false,
