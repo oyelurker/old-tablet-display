@@ -15,6 +15,25 @@ cargo build --release --locked --manifest-path host/Cargo.toml
 .\android\gradlew.bat -p android assembleDebug
 ```
 
+## Windows desktop preview
+
+The Phase 4C desktop app uses the same Rust engine, Android viewer, ADB installation and virtual display driver as the CLI. Build the GUI from the repository root with the Windows SDK resource compiler installed.
+
+```powershell
+cargo test --locked --manifest-path desktop/Cargo.toml
+cargo build --release --locked --manifest-path desktop/Cargo.toml
+.\desktop\target\release\tablet-display-desktop.exe
+```
+
+1. Stop the CLI first. Both hosts use loopback ports 7000 and 7001. Connect one authorized USB tablet and open the viewer.
+2. Use **Identify** to check which desktop will appear on the tablet. **Automatic** prefers a secondary output and mirrors the main screen if it is the only active display. Choosing a specific DISPLAY number prevents fallback to another screen. Refresh after changing the layout.
+3. Choose a quality profile and click **Start Display**. High uses native dimensions. Balanced and Battery saver cap the longer edge at 1440 and 1280 pixels. Custom sets both dimensions explicitly. Measured rates can fall to zero when nothing changes.
+4. **Stop Display** ends the session. Turning off touch also releases an active drag. Closing the window can keep the session in the notification area. Click the tray icon or run the executable again to reopen. Right-click the icon for Open, Start Display, Stop Display and Exit.
+
+**Switch to Extend automatically** is off by default. With it enabled, stopping switches Windows to PC screen only and disables **all** secondary displays. Leave it off to preserve the current Windows layout.
+
+Settings and two rotating log files live under `%LOCALAPPDATA%\OldTabletDisplay`. **Diagnostics** can copy recent session activity. Launch preferences apply when you open the app. They do not register a Windows sign-in task. The preview uses the existing USB protocol and is intended for trusted local testing.
+
 ## Set up a 1920×1200 virtual display on Windows
 
 1. Check **Device Manager → Display adapters** for other virtual display drivers. If Splashtop's **LuminonCore IDDCX Adapter** creates another active output, disconnect its virtual screen before identifying the new display.
