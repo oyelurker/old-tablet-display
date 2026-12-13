@@ -21,6 +21,8 @@ pub struct Config {
     /// Preset cap evaluated after Windows has applied the display topology.
     pub max_long_edge: Option<usize>,
     pub skip_adb: bool,
+    pub adb: crate::Adb,
+    pub serial: Option<String>,
     pub touch_enabled: bool,
     pub auto_display: bool,
     pub software: bool,
@@ -35,6 +37,8 @@ impl Default for Config {
             display_number: None,
             max_long_edge: None,
             skip_adb: false,
+            adb: Default::default(),
+            serial: None,
             touch_enabled: true,
             auto_display: false,
             software: false,
@@ -96,6 +100,7 @@ pub struct Statistics {
 }
 #[derive(Clone, Debug, Default)]
 pub struct Snapshot {
+    pub usb_serial: Option<String>,
     pub session: u64,
     pub status: Status,
     pub display: Option<Monitor>,
@@ -193,6 +198,9 @@ impl Session {
     pub fn encoder(&self, name: &'static str) {
         self.log(format!("Using {name} encoder"));
         self.update(|s| s.view.encoder = Some(name))
+    }
+    pub fn selected_usb(&self, id: Option<String>) {
+        self.update(|s| s.view.usb_serial = id)
     }
     pub fn usb(&self, status: Status) {
         self.update(|s| {

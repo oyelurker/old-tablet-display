@@ -15,7 +15,7 @@ mod touch;
 mod transport;
 
 mod engine;
-pub use adb::{Device, devices};
+pub use adb::{Adb, Device, devices};
 pub use capture::{Monitor, displays};
 pub use encoder::Rate;
 pub use engine::*;

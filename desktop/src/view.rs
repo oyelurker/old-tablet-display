@@ -224,6 +224,75 @@ fn device(ui: &mut Ui, c: &Control) {
         });
 }
 
+fn usb_setup(ui: &mut Ui, c: &mut Control) {
+    use tablet_display_desktop::control::Viewer;
+    ui.horizontal_wrapped(|ui| {
+        if c.found.devices.len() > 1 || c.selected.is_some() {
+            let mut choice = c.selected.clone();
+            ui.add_enabled_ui(!c.active() && !c.busy(), |ui| {
+                ComboBox::from_id_salt("usb")
+                    .selected_text(choice.as_deref().unwrap_or("Choose USB tablet"))
+                    .show_ui(ui, |ui| {
+                        ui.selectable_value(&mut choice, None, "Auto · one tablet");
+                        for dev in &c.found.devices {
+                            ui.selectable_value(
+                                &mut choice,
+                                Some(dev.serial.clone()),
+                                format!("{} · {}", dev.serial, dev.state),
+                            );
+                        }
+                    });
+            });
+            if choice != c.selected {
+                c.choose(choice)
+            }
+            if c.active() && c.found.devices.len() > 1 {
+                ui.label("Stop to change tablet.");
+            }
+        }
+        if c.busy() {
+            ui.spinner();
+            ui.label("Waiting for tablet…");
+        } else if let (Some(action), Some(id)) = (c.found.viewer, c.found.target.clone()) {
+            if ui.button(action.label()).clicked() {
+                if action == Viewer::Open {
+                    c.viewer_action(id, action, ui.ctx().clone())
+                } else {
+                    c.consent = Some((id, action))
+                }
+            }
+        }
+    });
+    if let Some((id, action)) = c.consent.clone() {
+        if c.found.target.as_ref() != Some(&id) || c.found.viewer != Some(action) {
+            c.consent = None;
+        } else {
+            ui.group(|ui|{
+                ui.strong(format!("{} on {id}?",action.label()));
+                ui.label("The development APK (0.1.1) will be installed over USB. An update may interrupt playback. Existing app data is kept.");
+                ui.horizontal(|ui|{
+                    if ui.button("Cancel").clicked(){c.consent=None;}
+                    if ui.button("Confirm installation").clicked(){
+                        c.consent=None;
+                        c.viewer_action(id,action,ui.ctx().clone());
+                    }
+                });
+            });
+        }
+    }
+    if let Some(msg) = &c.feedback {
+        ui.label(msg);
+    }
+    ui.collapsing("USB setup and driver help",|ui|{
+        ui.label("1. Unlock the tablet. Use a USB data cable directly connected to the PC.");
+        ui.label("2. In Settings → About tablet → Software information, tap Build number seven times. Enter your PIN if prompted.");
+        ui.label("3. In Developer options enable USB debugging. Accept the authorization prompt only for a PC you trust.");
+        ui.label("4. If no tablet appears, try another cable or port. Check Device Manager for an unknown Android device and install your manufacturer's USB driver. Refresh after reconnecting.");
+        ui.hyperlink_to("Android OEM driver guide","https://developer.android.com/studio/run/oem-usb");
+        ui.label("5. Choose the tablet, install or open the viewer, check the selected display and press Start Display.");
+    });
+}
+
 fn quality(ui: &mut Ui, s: &mut Settings) {
     ui.horizontal_wrapped(|ui| {
         ui.strong("Quality");
@@ -268,6 +337,7 @@ fn quality(ui: &mut Ui, s: &mut Settings) {
 pub fn dashboard(ui: &mut Ui, c: &mut Control, identify: &mut bool) {
     let active = c.active();
     device(ui, c);
+    usb_setup(ui, c);
     ui.add_space(4.);
     ui.horizontal_wrapped(|ui| {
         ui.strong("Display");

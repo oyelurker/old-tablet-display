@@ -108,7 +108,9 @@ pub(super) fn run(
         session.usb(Status::WaitingForViewer)
     } else {
         session.usb(Status::WaitingForUsb);
-        workers.spawn("adb watcher", adb::watch)?;
+        let client = options.adb.clone();
+        let serial = options.serial.clone();
+        workers.spawn("adb watcher", move |s| adb::watch(s, client, serial))?;
     }
     session.log(format!(
         "Listening on 127.0.0.1:{} (video), 127.0.0.1:{} (touch)",
