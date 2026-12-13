@@ -381,3 +381,46 @@ pub fn diagnostics(ui: &mut Ui, c: &Control) {
         ui.monospace(line);
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tab_and_space_operate_switches_in_order() {
+        for light in [false, true] {
+            let ctx = Context::default();
+            appearance(&ctx, light);
+            let mut touch = true;
+            let mut extend = false;
+            let mut frame = |key: Option<Key>| {
+                let mut input = RawInput::default();
+                if let Some(key) = key {
+                    for pressed in [true, false] {
+                        input.events.push(egui::Event::Key {
+                            key,
+                            physical_key: None,
+                            pressed,
+                            repeat: false,
+                            modifiers: Modifiers::NONE,
+                        });
+                    }
+                }
+                let _ = ctx.run(input, |ctx| {
+                    CentralPanel::default().show(ctx, |ui| {
+                        switch(ui, &mut touch, "Touch input");
+                        switch(ui, &mut extend, "Switch to Extend automatically");
+                    });
+                });
+                (touch, extend)
+            };
+            frame(None);
+            frame(Some(Key::Tab));
+            frame(None);
+            assert_eq!(frame(Some(Key::Space)), (false, false));
+            frame(Some(Key::Tab));
+            frame(None);
+            assert_eq!(frame(Some(Key::Space)), (false, true));
+        }
+    }
+}
