@@ -3,6 +3,26 @@ use old_tablet_display::{Monitor, Status};
 use tablet_display_desktop::control::Control;
 use tablet_display_desktop::settings::{Quality, Settings};
 
+pub fn system_font(ctx: &Context) {
+    let Some(windows) = std::env::var_os("WINDIR") else {
+        return;
+    };
+    let Ok(data) = std::fs::read(std::path::PathBuf::from(windows).join("Fonts/segoeui.ttf"))
+    else {
+        return;
+    };
+    let mut fonts = FontDefinitions::default();
+    fonts
+        .font_data
+        .insert("Segoe UI".into(), FontData::from_owned(data).into());
+    fonts
+        .families
+        .entry(FontFamily::Proportional)
+        .or_default()
+        .insert(0, "Segoe UI".into());
+    ctx.set_fonts(fonts);
+}
+
 pub fn appearance(ctx: &Context, light: bool) {
     let mut style = if light {
         Visuals::light()
@@ -20,7 +40,19 @@ pub fn appearance(ctx: &Context, light: bool) {
     } else {
         C::from_rgb(40, 47, 68)
     };
-    style.selection.bg_fill = C::from_rgb(16, 106, 146);
+    style.selection.bg_fill = if light {
+        C::from_rgb(173, 224, 250)
+    } else {
+        C::from_rgb(31, 82, 111)
+    };
+    for widget in [
+        &mut style.widgets.inactive,
+        &mut style.widgets.hovered,
+        &mut style.widgets.active,
+        &mut style.widgets.open,
+    ] {
+        widget.corner_radius = CornerRadius::same(10);
+    }
     style.widgets.hovered.bg_stroke = Stroke::new(1.5_f32, accent(light));
     style.widgets.active.bg_stroke = Stroke::new(2_f32, accent(light));
     style.override_text_color = Some(if light {
@@ -31,7 +63,7 @@ pub fn appearance(ctx: &Context, light: bool) {
     ctx.set_visuals(style);
     ctx.style_mut(|s| {
         s.spacing.interact_size = vec2(40., 30.);
-        s.spacing.item_spacing = vec2(10., 7.);
+        s.spacing.item_spacing = vec2(12., 10.);
         s.spacing.button_padding = vec2(12., 6.);
         s.animation_time = 0.;
         s.text_styles
@@ -57,6 +89,58 @@ fn monitor(m: Monitor) -> String {
         r.bottom - r.top,
         if m.primary() { "   Primary" } else { "" }
     )
+}
+
+fn switch(ui: &mut Ui, checked: &mut bool, label: &str) {
+    let text = ui.painter().layout_no_wrap(
+        label.to_owned(),
+        TextStyle::Body.resolve(ui.style()),
+        ui.visuals().text_color(),
+    );
+    let (rect, mut response) =
+        ui.allocate_exact_size(vec2(50. + text.size().x, 32.), Sense::click());
+    if response.clicked() {
+        *checked = !*checked;
+        response.mark_changed();
+    }
+    response.widget_info(|| {
+        WidgetInfo::selected(WidgetType::Checkbox, ui.is_enabled(), *checked, label)
+    });
+    let track = Rect::from_center_size(pos2(rect.left() + 20., rect.center().y), vec2(40., 22.));
+    let color = if *checked {
+        C::from_rgb(16, 136, 182)
+    } else {
+        C::from_rgb(93, 105, 128)
+    };
+    let painter = ui.painter();
+    painter.rect_filled(track, 11, color);
+    painter.rect_stroke(
+        track,
+        11,
+        Stroke::new(1_f32, C::from_white_alpha(110)),
+        StrokeKind::Inside,
+    );
+    painter.circle_filled(
+        pos2(
+            track.center().x + if *checked { 9. } else { -9. },
+            track.center().y,
+        ),
+        8.,
+        C::WHITE,
+    );
+    painter.galley(
+        pos2(rect.left() + 50., rect.center().y - text.size().y / 2.),
+        text,
+        C::WHITE,
+    );
+    if response.has_focus() || response.hovered() {
+        painter.rect_stroke(
+            rect.expand(3.),
+            8,
+            Stroke::new(2_f32, accent(!ui.visuals().dark_mode)),
+            StrokeKind::Outside,
+        );
+    }
 }
 
 fn screens(ui: &mut Ui) {
@@ -104,7 +188,7 @@ fn device(ui: &mut Ui, c: &Control) {
             },
         ))
         .corner_radius(18)
-        .inner_margin(14)
+        .inner_margin(18)
         .show(ui, |ui| {
             ui.set_min_width(ui.available_width());
             ui.horizontal(|ui| {
@@ -114,7 +198,12 @@ fn device(ui: &mut Ui, c: &Control) {
                 }
                 ui.vertical(|ui| {
                     let (status, hint) = c.status();
-                    ui.label(RichText::new(status).strong().color(accent(light)));
+                    ui.label(
+                        RichText::new(status.to_uppercase())
+                            .size(12.)
+                            .strong()
+                            .color(accent(light)),
+                    );
                     ui.label(RichText::new(&c.found.device).size(21.).strong());
                     if c.view.status == Status::Streaming {
                         let size = c
@@ -223,11 +312,14 @@ pub fn dashboard(ui: &mut Ui, c: &mut Control, identify: &mut bool) {
     ui.add_enabled_ui(!active, |ui| quality(ui, &mut c.prefs));
     ui.separator();
     ui.horizontal_wrapped(|ui| {
-        ui.checkbox(&mut c.prefs.touch, "Touch input");
-        ui.add_enabled(
-            !active,
-            Checkbox::new(&mut c.prefs.auto_display, "Switch to Extend automatically"),
-        );
+        switch(ui, &mut c.prefs.touch, "Touch input");
+        ui.add_enabled_ui(!active, |ui| {
+            switch(
+                ui,
+                &mut c.prefs.auto_display,
+                "Switch to Extend automatically",
+            )
+        });
     });
     if c.prefs.auto_display {
         ui.label(

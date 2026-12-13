@@ -267,6 +267,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             "Old Tablet Display",
             options,
             Box::new(move |cc| {
+                view::system_font(&cc.egui_ctx);
                 view::appearance(&cc.egui_ctx, state.borrow().control.prefs.light);
                 Ok(Box::new(Window(state)))
             }),
