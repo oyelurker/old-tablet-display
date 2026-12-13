@@ -108,27 +108,38 @@ impl State {
     }
 }
 
-pub fn listen(listener: TcpListener) -> Target {
+pub fn listen(listener: TcpListener) -> crate::Result<Target> {
     let target = Target::default();
     let worker = target.clone();
-    std::thread::spawn(move || {
-        for connection in listener.incoming() {
-            let result: io::Result<()> = connection.and_then(|mut socket| {
-                socket.set_nodelay(true)?;
-                eprintln!("Touch connected");
-                let mut packet = [0; 6];
-                loop {
-                    socket.read_exact(&mut packet)?;
-                    worker.0.lock().unwrap().packet(packet)?;
-                }
-            });
-            worker.0.lock().unwrap().release();
-            if let Err(e) = result {
-                eprintln!("Touch disconnected: {e}");
+    let (ready, startup) = std::sync::mpsc::channel();
+    std::thread::Builder::new()
+        .name("touch listener".into())
+        .spawn(move || {
+            let dpi = crate::display::set_thread_dpi_awareness();
+            let failed = dpi.is_err();
+            if ready.send(dpi).is_err() || failed {
+                return;
             }
-        }
-    });
-    target
+            for connection in listener.incoming() {
+                let result: io::Result<()> = connection.and_then(|mut socket| {
+                    socket.set_nodelay(true)?;
+                    eprintln!("Touch connected");
+                    let mut packet = [0; 6];
+                    loop {
+                        socket.read_exact(&mut packet)?;
+                        worker.0.lock().unwrap().packet(packet)?;
+                    }
+                });
+                worker.0.lock().unwrap().release();
+                if let Err(e) = result {
+                    eprintln!("Touch disconnected: {e}");
+                }
+            }
+        })?;
+    startup
+        .recv()?
+        .map_err(|e| format!("Cannot set touch DPI awareness: {e}"))?;
+    Ok(target)
 }
 
 #[cfg(test)]

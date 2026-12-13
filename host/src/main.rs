@@ -1,4 +1,6 @@
+mod adb;
 mod capture;
+mod display;
 mod encoder;
 mod frame;
 mod h264;
@@ -14,6 +16,9 @@ mod tests {
     fn video_options() -> Result<()> {
         let parse = |args: &str| Options::parse(args.split_whitespace().map(String::from));
         let defaults = parse("")?;
+        assert!(!defaults.auto_display && !defaults.skip_adb);
+        let manual = parse("--auto-display --skip-adb")?;
+        assert!(manual.auto_display && manual.skip_adb);
         assert_eq!((defaults.width, defaults.height), (None, None));
         assert_eq!((defaults.rate.bps, defaults.rate.fps), (10_000_000, 30));
         let custom = parse("--width 1440 --height 900 --bitrate 8 --fps 60")?;
@@ -69,7 +74,6 @@ mod tests {
 
 use std::{
     net::{TcpListener, TcpStream},
-    process::Command,
     time::{Duration, Instant},
 };
 use windows::Win32::{Media::MediaFoundation::*, System::Com::*};
@@ -78,6 +82,7 @@ type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 struct Options {
     monitor: Option<u32>,
     skip_adb: bool,
+    auto_display: bool,
     software: bool,
     width: Option<usize>,
     height: Option<usize>,
@@ -89,6 +94,7 @@ impl Options {
         let mut options = Self {
             monitor: None,
             skip_adb: false,
+            auto_display: false,
             software: false,
             width: None,
             height: None,
@@ -106,13 +112,14 @@ impl Options {
             };
             match arg.as_str() {
                 "--skip-adb" => options.skip_adb = true,
+                "--auto-display" => options.auto_display = true,
                 "--software" => options.software = true,
                 "--monitor" => options.monitor = Some(number(u32::MAX)?),
                 "--width" => options.width = Some(number(16384)? as usize),
                 "--height" => options.height = Some(number(16384)? as usize),
                 "--bitrate" => options.rate.bps = number(i32::MAX as u32 / 1_000_000)? * 1_000_000,
                 "--fps" => options.rate.fps = number(240)?,
-                _ => return Err("Usage: old-tablet-display [--monitor N] [--skip-adb] [--software] [--width px] [--height px] [--bitrate mbps] [--fps n]".into()),
+                _ => return Err("Usage: old-tablet-display [--monitor N] [--skip-adb] [--auto-display] [--software] [--width px] [--height px] [--bitrate mbps] [--fps n]".into()),
             }
         }
         Ok(options)
@@ -139,7 +146,7 @@ fn session(socket: TcpStream, options: &Options, target: &touch::Target) -> Resu
     let mut config = Vec::new();
     let mut retry = false;
     let _active = target.activate(source.bounds);
-    loop {
+    while !display::stopping() {
         let start = Instant::now();
         // OpenH264 may skip a picture for rate control. Prefer a newer capture,
         // otherwise retry the converted frame so the final pointer move arrives.
@@ -170,38 +177,45 @@ fn session(socket: TcpStream, options: &Options, target: &touch::Target) -> Resu
         }
         std::thread::sleep(interval.saturating_sub(start.elapsed()));
     }
+    Ok(())
 }
 
 fn main() -> Result<()> {
     let mut options = Options::parse(std::env::args().skip(1))?;
     let listener = TcpListener::bind("127.0.0.1:7000")?;
     let control = TcpListener::bind("127.0.0.1:7001")?;
-    unsafe {
-        use windows::Win32::UI::HiDpi::*;
-        SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2)?;
-    }
-    capture::discover(options.monitor)?;
+    display::set_thread_dpi_awareness()
+        .map_err(|e| format!("Cannot set capture DPI awareness: {e}"))?;
+    let _display = options
+        .auto_display
+        .then(display::Extended::start)
+        .transpose()?;
+    capture::discover(options.monitor).map_err(|e| format!("Cannot select a display: {e}"))?;
     if !options.skip_adb {
-        for port in ["tcp:7000", "tcp:7001"] {
-            if !Command::new("adb")
-                .args(["reverse", port, port])
-                .status()?
-                .success()
-            {
-                return Err(format!("adb reverse failed for {port}").into());
-            }
-        }
+        adb::watch()?;
     }
-    let target = touch::listen(control);
+    let target = touch::listen(control)?;
     unsafe {
-        CoInitializeEx(None, COINIT_MULTITHREADED).ok()?;
+        CoInitializeEx(None, COINIT_MULTITHREADED)
+            .ok()
+            .map_err(|e| format!("Cannot initialize COM: {e}"))?;
         if MFStartup(MF_VERSION, MFSTARTUP_FULL).is_err() {
             options.software = true;
         }
     }
     eprintln!("Listening on 127.0.0.1:7000 (video), 127.0.0.1:7001 (touch)");
-    for connection in listener.incoming() {
-        if let Err(e) = session(connection?, &options, &target) {
+    listener.set_nonblocking(options.auto_display)?;
+    while !display::stopping() {
+        let socket = match listener.accept() {
+            Ok((socket, _)) => socket,
+            Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
+                std::thread::sleep(Duration::from_millis(100));
+                continue;
+            }
+            Err(e) => return Err(e.into()),
+        };
+        socket.set_nonblocking(false)?;
+        if let Err(e) = session(socket, &options, &target) {
             eprintln!("Session ended: {e}");
         }
     }

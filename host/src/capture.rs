@@ -245,8 +245,7 @@ mod tests {
     #[test]
     #[ignore = "requires an interactive Windows desktop"]
     fn desktop_discovery() -> Result<()> {
-        use windows::Win32::UI::HiDpi::*;
-        unsafe { SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2)? };
+        crate::display::set_thread_dpi_awareness()?;
         let selected = discover(None)?.monitor;
         let index = if selected.primary() { 1 } else { 2 };
         assert_eq!(discover(Some(index))?.monitor.number, selected.number);
