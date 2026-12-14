@@ -239,7 +239,7 @@ fn install_hint(msg: &str) -> &'static str {
         || msg.contains("signatures")
         || msg.contains("INCONSISTENT_CERTIFICATES")
     {
-        "Signing key mismatch. Use a viewer signed with the existing key. No app or data was removed."
+        "Signing key mismatch. For a debug build, uninstall the old viewer on the tablet once, then refresh and install. Uninstalling deletes viewer data. No app or data was removed."
     } else if msg.contains("VERSION_DOWNGRADE") {
         "A newer viewer is installed. Refresh and open it."
     } else if msg.contains("INSUFFICIENT_STORAGE") {
