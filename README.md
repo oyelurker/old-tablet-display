@@ -17,7 +17,7 @@ cargo build --release --locked --manifest-path host/Cargo.toml
 
 ## Windows desktop preview
 
-The Phase 4D preview uses an app-local ADB client and development viewer. After building the Android APK above, run these commands from the repository root with Python 3.10+, a Windows tar.exe with Zstandard support and the Windows SDK resource compiler installed. The first staging run downloads [pinned MSYS2 components](desktop/ADB-NOTICE.md) and checks their SHA-256 hashes. Re-run staging after changing the APK or cleaning the target directory.
+The Phase 4E preview uses an app-local ADB client and development viewer. After building the Android APK above, run these commands from the repository root with Python 3.10+, a Windows tar.exe with Zstandard support and the Windows SDK resource compiler installed. The first staging run downloads [pinned MSYS2 components](desktop/ADB-NOTICE.md) and checks their SHA-256 hashes. Re-run staging after changing the APK or cleaning the target directory.
 
 ```powershell
 cargo test --locked --manifest-path desktop/Cargo.toml
@@ -30,21 +30,23 @@ Keep the generated tools folder beside the executable. A staged app needs no Pyt
 
 1. Stop the CLI first. Both hosts use loopback ports 7000 and 7001. Connect an unlocked tablet. Expand **USB setup and driver help** to enable debugging and authorize the PC. Choose a tablet if several are connected. Stop the session before switching tablets.
 2. Choose **Install Viewer** or **Update Viewer**, confirm the tablet and approve any Android prompt. Then choose **Open Viewer**. Version 0.1.1 or newer offers Open directly. A signing-key conflict requires a build signed with the original key. The app never uninstalls the viewer.
-3. Use **Identify** to check which desktop will appear on the tablet. **Automatic** prefers a secondary output and mirrors the main screen if it is the only active display. Choosing a specific DISPLAY number prevents fallback to another screen. Refresh after changing the layout.
+3. Choose **Mirror** for the primary or another active screen. **Identify** shows the numbers. Choose **Extend** for an independent desktop. Connect and authorize the tablet before starting Extend.
 4. Choose a quality profile and click **Start Display**. High uses native dimensions. Balanced and Battery saver cap the longer edge at 1440 and 1280 pixels. Custom sets both dimensions explicitly. Measured rates can fall to zero when nothing changes.
-5. **Stop Display** ends the session. Turning off touch also releases an active drag. Closing the window can keep the session in the notification area. Click the tray icon or run the executable again to reopen. Right-click the icon for Open, Start Display, Stop Display and Exit.
+5. **Stop Display** ends the session. Turning off touch also releases an active drag. Closing the window can keep the session in the notification area. Click the tray icon or run the executable again to reopen. Right-click the icon for Open, Start Display, Stop Display, Restore Displays and Exit.
 
-**Switch to Extend automatically** is off by default. With it enabled, stopping switches Windows to PC screen only and disables **all** secondary displays. Leave it off to preserve the current Windows layout.
+If Extend reports a missing driver, choose **Install Virtual Display Driver** and confirm to download the [official x64 Virtual Driver Control 2.0.1 installer](https://github.com/VirtualDrivers/Virtual-Display-Driver/releases/tag/26.12.3). The app checks the pinned SHA-256 and SignPath Foundation signature before opening setup. In Virtual Driver Control choose **Dashboard > Display driver lifecycle > Download & install** and approve the Windows prompt. Refresh after installation. **Use Mirror Mode Instead** skips setup.
+
+Before changing displays the host saves `%LOCALAPPDATA%\old-tablet-display\pending-layout.bin`. Stop or Exit restores the saved paths and modes. Hiding in the tray keeps streaming. If you rearrange screens manually, the host keeps your changes and offers **Restore Previous Display Layout**. After a forced kill, relaunch and use that banner or choose **Restore Displays** from the tray while idle. Reconnect the same monitors first. If Windows cannot validate the layout or the physical primary has changed, recovery keeps the file and blocks new Extend sessions. Mirror remains available.
 
 Settings and two rotating log files live under `%LOCALAPPDATA%\OldTabletDisplay`. **Diagnostics** can copy recent session activity. Launch preferences apply when you open the app. They do not register a Windows sign-in task. The preview uses the existing USB protocol and is intended for trusted local testing.
 
 ## Set up a 1920×1200 virtual display on Windows
 
-1. Check **Device Manager → Display adapters** for other virtual display drivers. If Splashtop's **LuminonCore IDDCX Adapter** creates another active output, disconnect its virtual screen before identifying the new display.
+1. These manual steps are optional. Extend checks the signed MttVDD package and its adapter path, so other adapters such as Splashtop's LuminonCore IDDCX can stay connected.
 2. Download the signed `VirtualDriverControl-*-x64.exe` from the [Virtual Display Driver releases](https://github.com/VirtualDrivers/Virtual-Display-Driver/releases) and run it from outside this repository. In **Dashboard → Display driver lifecycle**, choose **Download & install** and approve the Windows administrator prompt.
 3. Once Control reports **Driver online**, set the virtual display count to **1**. If Windows does not offer **1920 × 1200**, add **1920 × 1200** at **60 Hz** in Control's **Display Modes** panel and apply it.
 4. Open **Settings → System → Display**. Use **Identify**, select the new virtual screen, and choose **Extend desktop to this display**. Set **Display resolution** to **1920 × 1200** and **Display orientation** to **Landscape**, then keep the changes. This is the landscape equivalent of the tablet's 1200 × 1920 panel.
-5. Run the USB smoke test below. The host lists active displays and selects the first extended output automatically. On the test machine, Windows Settings showed Monitor 2 and the host logged `Selected [2] DISPLAY38`. If you have several extended outputs, use the startup list to choose the 1920×1200 output with `--monitor N`. Once the viewer connects, look for `Encoding 1920x1200 at 10 Mbps`. Move a window onto the extended desktop and check that it appears on the tablet.
+5. Run the USB smoke test below with `--extend` or select an active output manually with `--monitor N`. Move a window onto that display and check that it appears on the tablet.
 
 If you cannot add the mode in Control, back up `C:\VirtualDisplayDriver\vdd_settings.xml` and open it as an administrator. Add the following entry inside `<resolutions>`, then use **Restart device** in Control and select the new resolution in Windows.
 
@@ -75,7 +77,7 @@ adb shell am start -n org.oldtabletdisplay.viewer/.MainActivity
 
 Move a window on the selected display. Confirm the image follows, fills the available area with preserved aspect ratio, and resumes after leaving and reopening the app. The host logs the display and encoder. Use `adb logcat -s TabletDisplay` to inspect viewer errors.
 
-The host lists active DXGI outputs with the primary first, then other outputs by numeric device suffix. It selects the first non-primary output by default and falls back to primary. `--monitor N` first checks the one-based list index, then the Windows device suffix. For a list of `[1] DISPLAY1` and `[2] DISPLAY38`, both `--monitor 2` and `--monitor 38` select the extended screen. Use `--software` to exercise OpenH264.
+The host lists active DXGI outputs with the primary first, then other outputs by numeric device suffix. Mirror defaults to the primary. `--monitor N` first checks the one-based list index, then the Windows device suffix. For a list of `[1] DISPLAY1` and `[2] DISPLAY38`, both `--monitor 2` and `--monitor 38` select the extended screen. Use `--software` to exercise OpenH264.
 
 Check that both reverse mappings appear. Tap targets near each corner of the video, drag a window by its title bar, and release. Check that touches in any letterbox margins have no effect and that a second finger does not take over a drag.
 
@@ -85,7 +87,17 @@ For manual setup run `adb reverse tcp:7000 tcp:7000` and `adb reverse tcp:7001 t
 
 ## Optional display switching
 
-The host leaves Windows display settings alone by default. Run `.\host\target\release\old-tablet-display.exe --auto-display` to switch to Extend before monitor discovery and PC screen only on Ctrl+C, including while waiting for USB. This affects **all secondary displays**, even ones active before startup. Unplugging USB keeps Extend active for reconnection. After a forced termination, use Win+P to select PC screen only if needed.
+`--mirror` is the default. `--extend` (legacy alias `--auto-display`) selects a single verified virtual target automatically. It uses the selected USB device's physical dimensions in landscape and prefers the closest same-aspect mode if native is unavailable. `--skip-adb` skips sizing. Video quality settings apply separately. Ctrl+C restores the pre-session layout. USB replug keeps the session active.
+
+### Phase 4E hardware verification
+
+Record the primary, positions, scaling, resolutions and active outputs in Windows Display Settings. Start with the VDD disconnected in Display Settings but enabled in Device Manager. Save work before testing a forced kill.
+
+1. **Mirror**. Start with the primary and then choose another active screen. Confirm video and touch follow the selection. Verify no layout change or new pending file.
+2. **Driver onboarding**. On a PC without MttVDD, leave Splashtop installed. Select Extend, cancel installation, and use **Use Mirror Mode Instead**. Repeat and confirm the signed setup flow. A disabled VDD should show enable instructions.
+3. **Extend**. With a connected, authorized tablet and High quality, check the logged output against the VDD. Confirm 1920x1200 on the SM-T515, check touch at all four corners and move a browser window onto it. Verify the pending file exists and physical displays retain their positions and scaling. Repeat with Splashtop and a second physical display active.
+4. **Stop and Exit**. Test Stop, tray Exit and closing with tray hiding disabled. Compare the layout with the recorded baseline, check the browser is reachable and verify the pending file disappears. Repeat with the VDD already active at a different resolution. Manually rearrange a screen during a session and check that Stop offers recovery instead of overriding the edit.
+5. **Forced termination**. While the pending file exists, end the desktop process in Task Manager, relaunch and click **Restore Previous Display Layout**. Repeat using **Restore Displays** in the idle tray. Check the primary, full baseline layout, pending file removal and absence of a banner on the following launch.
 
 ## Video path
 
