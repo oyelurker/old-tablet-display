@@ -95,6 +95,7 @@ pub enum Command {
     Open,
     Start,
     Stop,
+    Restore,
     Exit,
 }
 
@@ -110,8 +111,9 @@ impl Tray {
         let open = MenuItem::with_id("open", "Open", true, None);
         let start = MenuItem::with_id("start", "Start Display", true, None);
         let stop = MenuItem::with_id("stop", "Stop Display", false, None);
+        let restore = MenuItem::with_id("restore", "Restore Displays", true, None);
         let exit = MenuItem::with_id("exit", "Exit", true, None);
-        let menu = Menu::with_items(&[&open, &start, &stop, &exit])?;
+        let menu = Menu::with_items(&[&open, &start, &stop, &restore, &exit])?;
         let pixels = image::load_from_memory_with_format(
             include_bytes!("../../assets/windows/tray.ico"),
             image::ImageFormat::Ico,
@@ -144,6 +146,7 @@ impl Tray {
                 "open" => Command::Open,
                 "start" => Command::Start,
                 "stop" => Command::Stop,
+                "restore" => Command::Restore,
                 "exit" => Command::Exit,
                 _ => return,
             };

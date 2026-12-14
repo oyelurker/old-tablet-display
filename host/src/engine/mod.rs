@@ -12,6 +12,13 @@ use std::{
     time::Duration,
 };
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum DisplayMode {
+    #[default]
+    Mirror,
+    Extend,
+}
+
 #[derive(Clone, Debug)]
 pub struct Config {
     /// Legacy CLI index (with DISPLAY number fallback).
@@ -24,7 +31,7 @@ pub struct Config {
     pub adb: crate::Adb,
     pub serial: Option<String>,
     pub touch_enabled: bool,
-    pub auto_display: bool,
+    pub display_mode: DisplayMode,
     pub software: bool,
     pub width: Option<usize>,
     pub height: Option<usize>,
@@ -40,7 +47,7 @@ impl Default for Config {
             adb: Default::default(),
             serial: None,
             touch_enabled: true,
-            auto_display: false,
+            display_mode: DisplayMode::Mirror,
             software: false,
             width: None,
             height: None,
@@ -53,6 +60,11 @@ impl Default for Config {
 }
 impl Config {
     pub fn validate(&self) -> Result<()> {
+        if self.display_mode == DisplayMode::Extend
+            && (self.monitor.is_some() || self.display_number.is_some())
+        {
+            return Err("Extend selects the virtual output automatically".into());
+        }
         if self.monitor.is_some() && self.display_number.is_some() {
             return Err("choose one display selector".into());
         }

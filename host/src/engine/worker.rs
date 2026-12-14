@@ -70,9 +70,8 @@ pub(super) fn run(
     if session.stopped() {
         return Ok(());
     }
-    let _display = options
-        .auto_display
-        .then(|| display::Extended::start(session))
+    let extended = (options.display_mode == super::DisplayMode::Extend)
+        .then(|| display::Extended::start(session, &mut options))
         .transpose()?;
     if session.stopped() {
         return Ok(());
@@ -117,6 +116,9 @@ pub(super) fn run(
         ports[0], ports[1]
     ));
     while let Some(socket) = accept(&listener, session)? {
+        if let Some(display) = &extended {
+            options.display_number = Some(display.output()?);
+        }
         if let Err(e) = stream(session, socket, &options, &target) {
             session.log(format!("Session ended: {e}"));
         }

@@ -32,7 +32,7 @@ impl App {
         Self {
             instance,
             confirm_close: false,
-            hidden: control.prefs.start_hidden && tray.is_some(),
+            hidden: !control.pending && control.prefs.start_hidden && tray.is_some(),
             tray,
             control,
             labels: None,
@@ -51,6 +51,14 @@ impl App {
                     Command::Open => open = true,
                     Command::Start if !self.exiting => self.control.start(),
                     Command::Stop => self.control.stop(),
+                    Command::Restore if !self.exiting => {
+                        open = true;
+                        if self.control.active() {
+                            self.control.stop()
+                        } else {
+                            self.control.display_action(false)
+                        }
+                    }
                     Command::Exit => self.exiting = true,
                     _ => {}
                 }
@@ -66,7 +74,9 @@ impl App {
         let before = c.prefs.clone();
         let mut hide = false;
         if !self.exiting && ctx.input(|i| i.viewport().close_requested()) {
-            if self.tray.is_some() && c.prefs.close_to_tray {
+            if c.recovering {
+                ctx.send_viewport_cmd(ViewportCommand::CancelClose);
+            } else if self.tray.is_some() && c.prefs.close_to_tray {
                 if c.prefs.explained_tray {
                     hide = true;
                 } else {
@@ -83,7 +93,7 @@ impl App {
                 ui.heading("Keep running in the tray?");
                 ui.label("Closing hides the window. Your display stays connected. Click the tray icon to reopen, or right-click it and choose Exit to stop and quit.");
                 ui.horizontal(|ui|{
-                    if ui.button("Hide in tray").clicked(){hide=true;self.confirm_close=false;c.prefs.explained_tray=true;}
+                    if ui.add_enabled(!c.recovering,egui::Button::new("Hide in tray")).clicked(){hide=true;self.confirm_close=false;c.prefs.explained_tray=true;}
                     if ui.button("Exit now").clicked(){self.exiting=true;}
                     if ui.button("Cancel").clicked(){self.confirm_close=false;}
                 });
@@ -104,7 +114,7 @@ impl App {
             ctx.send_viewport_cmd(ViewportCommand::Close);
         }
         if self.exiting {
-            if c.active() {
+            if c.active() || c.recovering {
                 ctx.send_viewport_cmd(ViewportCommand::CancelClose);
                 c.stop();
             } else {
@@ -157,7 +167,10 @@ impl App {
                     } else {
                         Color32::from_rgb(106, 218, 253)
                     });
-                    if ui.add_enabled(!stopping, button).clicked() {
+                    if ui
+                        .add_enabled(!stopping && (active || !c.busy()), button)
+                        .clicked()
+                    {
                         if active { c.stop() } else { c.start() }
                     }
                 });
@@ -181,6 +194,21 @@ impl App {
                             }
                         });
                         ui.add_space(4.);
+                        if c.pending {
+                            ui.strong("A previous session left a saved display layout.");
+                            if ui
+                                .add_enabled(
+                                    !c.busy(),
+                                    egui::Button::new("Restore Previous Display Layout"),
+                                )
+                                .clicked()
+                            {
+                                c.display_action(false)
+                            }
+                        }
+                        if let Some(message) = &c.display_feedback {
+                            ui.label(message);
+                        }
                         match self.page {
                             1 => view::options(ui, c),
                             2 => view::diagnostics(ui, c),
@@ -225,7 +253,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         return Ok(());
     };
     let app = std::rc::Rc::new(std::cell::RefCell::new(App::new(instance)));
-    if app.borrow().control.prefs.start_stream {
+    if !app.borrow().control.pending && app.borrow().control.prefs.start_stream {
         app.borrow_mut().control.start();
     }
     loop {
