@@ -133,6 +133,13 @@ fn inspect(
 }
 
 pub struct Control {
+    pub driver: Option<Result<host::display::Driver, String>>,
+    driver_scan: Option<Receiver<Result<host::display::Driver, String>>>,
+    pub driver_consent: bool,
+    pub recovering: bool,
+    installing: bool,
+    pub pending: bool,
+    pub display_feedback: Option<String>,
     pub selected: Option<String>,
     pub consent: Option<(String, Viewer)>,
     pub feedback: Option<String>,
@@ -168,6 +175,13 @@ impl Control {
             ),
         };
         Self {
+            driver: None,
+            driver_scan: None,
+            driver_consent: false,
+            recovering: false,
+            installing: false,
+            pending: host::display::pending(),
+            display_feedback: None,
             selected: None,
             consent: None,
             feedback: None,
@@ -194,7 +208,7 @@ impl Control {
         self.engine.running()
     }
     pub fn start(&mut self) {
-        if self.active() {
+        if self.active() || self.busy() || self.driver_consent {
             return;
         }
         if self.found.devices.len() > 1 && self.selected.is_none() {
@@ -202,6 +216,11 @@ impl Control {
             return;
         }
         self.error = None;
+        self.display_feedback = None;
+        if self.prefs.auto_display && host::display::pending() {
+            self.error = Some("Restore the saved display layout before starting Extend.".into());
+            return;
+        }
         match self.prefs.config().and_then(|mut c| {
             c.adb = host::Adb::bundled().map_err(|e| e.to_string())?;
             c.serial = self.selected.clone().or_else(|| self.found.target.clone());
@@ -268,15 +287,79 @@ impl Control {
             ctx.request_repaint();
         });
     }
+    pub fn display_action(&mut self, install: bool) {
+        if self.busy() || self.active() {
+            return;
+        }
+        if !install && !host::display::pending() {
+            self.display_feedback = Some("No saved display layout to restore.".into());
+            return;
+        }
+        self.recovering = !install;
+        self.installing = install;
+        let (tx, rx) = mpsc::sync_channel(1);
+        self.action = Some(rx);
+        let progress = if install {
+            "Opening Virtual Driver Control. In Dashboard, choose Download & install."
+        } else {
+            "Restoring displays..."
+        };
+        self.display_feedback = Some(progress.into());
+        std::thread::spawn(move || {
+            let result = if install {
+                host::display::install_driver()
+                    .map(|_| "Setup closed. Refresh after installing in Virtual Driver Control.")
+            } else {
+                host::display::restore().map(|_| "Previous display layout restored.")
+            };
+            let _ = tx.send(result.map(str::to_owned).map_err(|e| e.to_string()));
+        });
+    }
     pub fn tick(&mut self, ctx: &Context) {
+        self.pending = !self.active() && host::display::pending();
+        if let Some(scan) = &self.driver_scan {
+            match scan.try_recv() {
+                Ok(state) => {
+                    self.driver = Some(state);
+                    self.driver_scan = None;
+                }
+                Err(mpsc::TryRecvError::Disconnected) => {
+                    self.driver = Some(Err("Driver check interrupted".into()));
+                    self.driver_scan = None;
+                }
+                _ => {}
+            }
+        }
+        if self.prefs.auto_display
+            && !self.active()
+            && !self.busy()
+            && self.driver.is_none()
+            && self.driver_scan.is_none()
+        {
+            let (tx, rx) = mpsc::sync_channel(1);
+            self.driver_scan = Some(rx);
+            let ctx = ctx.clone();
+            std::thread::spawn(move || {
+                let _ = tx.send(host::display::driver().map_err(|e| e.to_string()));
+                ctx.request_repaint();
+            });
+        }
         if let Some(rx) = &self.action {
             match rx.try_recv() {
                 Err(mpsc::TryRecvError::Empty) => {}
                 result => {
-                    self.feedback = Some(match result {
+                    let message = match result {
                         Ok(Ok(s)) | Ok(Err(s)) => s,
-                        Err(_) => "Viewer operation interrupted. Refresh.".into(),
-                    });
+                        Err(_) => "Operation interrupted. Refresh.".into(),
+                    };
+                    if self.recovering || self.installing {
+                        self.display_feedback = Some(message);
+                        self.driver = None;
+                        self.recovering = false;
+                        self.installing = false;
+                    } else {
+                        self.feedback = Some(message);
+                    }
                     self.action = None;
                     self.found.viewer = None;
                     self.scan = None;
@@ -413,6 +496,7 @@ impl Control {
                     Some(e) if e.contains("bind") => {
                         "Close the CLI or another host using ports 7000 and 7001, then retry."
                     }
+                    Some(e) if self.prefs.auto_display => e,
                     Some(e) if e.contains("display") || e.contains("DISPLAY") => {
                         "Refresh displays and select an active output."
                     }

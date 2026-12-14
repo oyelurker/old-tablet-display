@@ -339,66 +339,118 @@ pub fn dashboard(ui: &mut Ui, c: &mut Control, identify: &mut bool) {
     device(ui, c);
     usb_setup(ui, c);
     ui.add_space(4.);
-    ui.horizontal_wrapped(|ui| {
-        ui.strong("Display");
-        let selected = match c.prefs.display {
-            None => c
-                .view
-                .display
-                .filter(|_| active)
-                .map(monitor)
-                .unwrap_or_else(|| "Automatic · prefer extended".into()),
-            Some(n) => c
-                .found
-                .displays
-                .iter()
-                .find(|m| m.number == n)
-                .copied()
-                .map(monitor)
-                .unwrap_or_else(|| format!("DISPLAY{n} · inactive")),
-        };
-        ui.add_enabled_ui(!active, |ui| {
-            ComboBox::from_id_salt("display")
-                .width(260.)
-                .selected_text(selected)
-                .show_ui(ui, |ui| {
-                    ui.selectable_value(&mut c.prefs.display, None, "Automatic · prefer extended");
-                    for &m in &c.found.displays {
-                        ui.selectable_value(&mut c.prefs.display, Some(m.number), monitor(m));
-                    }
-                });
-        });
-        if ui
-            .add_enabled(!c.found.displays.is_empty(), Button::new("Identify"))
-            .clicked()
-        {
-            *identify = true;
-        }
-        if ui.button("Refresh").clicked() {
-            c.refresh()
-        }
-    });
-    ui.separator();
-    ui.add_enabled_ui(!active, |ui| quality(ui, &mut c.prefs));
-    ui.separator();
-    ui.horizontal_wrapped(|ui| {
-        switch(ui, &mut c.prefs.touch, "Touch input");
-        ui.add_enabled_ui(!active, |ui| {
-            switch(
-                ui,
-                &mut c.prefs.auto_display,
-                "Switch to Extend automatically",
-            )
+    ui.add_enabled_ui(!active && !c.busy(), |ui| {
+        ui.horizontal_wrapped(|ui| {
+            ui.strong("Display mode");
+            ui.selectable_value(&mut c.prefs.auto_display, false, "Mirror");
+            if ui
+                .selectable_value(&mut c.prefs.auto_display, true, "Extend")
+                .clicked()
+            {
+                c.driver = None;
+            }
+            if ui.button("Refresh").clicked() {
+                c.refresh();
+                c.driver = None;
+            }
         });
     });
     if c.prefs.auto_display {
-        ui.label(
-            RichText::new(
-                "Stopping switches to PC screen only and disables ALL secondary displays.",
-            )
-            .strong(),
-        );
+        use old_tablet_display::display::Driver;
+        if active {
+            ui.label("Extend - virtual display");
+        } else {
+            let message = match &c.driver {
+                None => "Checking Virtual Display Driver...",
+                Some(Ok(Driver::Enabled(_))) => {
+                    "Virtual Display Driver ready. Extend uses the tablet's landscape size when supported."
+                }
+                Some(Ok(Driver::Disabled)) => {
+                    "Enable Virtual Display Driver in Device Manager, then refresh."
+                }
+                Some(Ok(Driver::Absent)) => {
+                    "Extend needs Virtual Display Driver. Mirror works without installing anything."
+                }
+                Some(Ok(Driver::Unverified)) => {
+                    "Could not verify the installed driver signature. Check the driver package."
+                }
+                Some(Ok(Driver::Ambiguous)) => {
+                    "Multiple Virtual Display Driver adapters found. Keep one enabled and refresh."
+                }
+                Some(Ok(Driver::Fault)) => {
+                    "Check Virtual Display Driver in Device Manager and refresh."
+                }
+                Some(Err(_)) => "Could not check display drivers. Refresh to retry.",
+            };
+            ui.label(message);
+            if !matches!(c.driver, Some(Ok(Driver::Enabled(_)))) {
+                ui.add_enabled_ui(!c.busy(), |ui| {
+                    ui.horizontal_wrapped(|ui| {
+                        if matches!(c.driver, Some(Ok(Driver::Absent)))
+                            && ui.button("Install Virtual Display Driver").clicked()
+                        {
+                            c.driver_consent = true
+                        }
+                        if ui.button("Use Mirror Mode Instead").clicked() {
+                            c.prefs.auto_display = false;
+                            c.prefs.display = None;
+                        }
+                    });
+                });
+            }
+        }
+    } else {
+        ui.horizontal_wrapped(|ui| {
+            let selected = match c.prefs.display {
+                None => c
+                    .view
+                    .display
+                    .filter(|_| active)
+                    .map(monitor)
+                    .unwrap_or_else(|| "Primary display".into()),
+                Some(n) => c
+                    .found
+                    .displays
+                    .iter()
+                    .find(|m| m.number == n)
+                    .copied()
+                    .map(monitor)
+                    .unwrap_or_else(|| format!("DISPLAY{n} · inactive")),
+            };
+            ui.add_enabled_ui(!active, |ui| {
+                ComboBox::from_id_salt("display")
+                    .width(260.)
+                    .selected_text(selected)
+                    .show_ui(ui, |ui| {
+                        ui.selectable_value(&mut c.prefs.display, None, "Primary display");
+                        for &m in &c.found.displays {
+                            ui.selectable_value(&mut c.prefs.display, Some(m.number), monitor(m));
+                        }
+                    });
+            });
+            if ui
+                .add_enabled(!c.found.displays.is_empty(), Button::new("Identify"))
+                .clicked()
+            {
+                *identify = true;
+            }
+        });
     }
+    if c.driver_consent {
+        eframe::egui::Modal::new(eframe::egui::Id::new("driver_install")).show(ui.ctx(),|ui|{
+            ui.set_max_width(360.);
+            ui.heading("Install Virtual Display Driver?");
+            ui.label("Download Virtual Driver Control 2.0.1 (x64) from GitHub, verify its hash and publisher, then open setup. In Dashboard choose Download & install and approve Windows elevation. Your screens may flicker. Refresh after installation.");
+            ui.horizontal(|ui|{
+                if ui.button("Download and open setup").clicked(){c.driver_consent=false;c.display_action(true)}
+                if ui.button("Cancel").clicked(){c.driver_consent=false}
+            });
+        });
+    }
+    ui.separator();
+    ui.add_enabled_ui(!active, |ui| quality(ui, &mut c.prefs));
+    ui.separator();
+    switch(ui, &mut c.prefs.touch, "Touch input");
     let touch = if !c.prefs.touch {
         "Off"
     } else if c.view.touch_connected {

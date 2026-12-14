@@ -175,6 +175,19 @@ mod tests {
         );
     }
     #[test]
+    fn extend_ignores_saved_mirror_screen() {
+        let mut s = Settings {
+            display: Some(38),
+            auto_display: true,
+            ..Default::default()
+        };
+        let c = s.config().unwrap();
+        assert_eq!(c.display_mode, DisplayMode::Extend);
+        assert_eq!(c.display_number, None);
+        s.auto_display = false;
+        assert_eq!(s.config().unwrap().display_number, Some(38));
+    }
+    #[test]
     fn settings_round_trip_and_reject_future_versions() {
         let dir = std::env::temp_dir().join(format!("otd-settings-{}", std::process::id()));
         let path = dir.join("test.toml");
