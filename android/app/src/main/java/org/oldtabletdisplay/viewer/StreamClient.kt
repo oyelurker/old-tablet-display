@@ -5,23 +5,29 @@ import android.view.Surface
 import java.io.DataInputStream
 import java.net.InetSocketAddress
 import java.net.Socket
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 class RetryDelay {
     private var millis = 500L
+    private val cancelled = CountDownLatch(1)
 
+    fun cancel() { cancelled.countDown() }
     fun reset() { millis = 500L }
 
     fun pause() {
-        Thread.sleep(millis)
+        cancelled.await(millis, TimeUnit.MILLISECONDS)
         millis = minOf(2000L, millis * 2)
     }
 }
 
+enum class VideoState { STARTING, PLAYING, RETRYING }
+
 class StreamClient(
     private val surface: Surface,
-    private val status: (StreamClient, Boolean) -> Unit,
-    private val resize: (Int, Int) -> Unit
+    private val status: (StreamClient, VideoState, Int, Int) -> Unit
 ) : Runnable {
+    private val retry = RetryDelay()
     @Volatile private var stopped = false
     @Volatile private var connection: Socket? = null
 
@@ -29,48 +35,43 @@ class StreamClient(
         private set
 
     fun stop() {
-        touch?.stop()
         stopped = true
+        retry.cancel()
+        touch?.stop()
         connection?.close()
     }
 
     override fun run() {
-        val retry = RetryDelay()
         Log.i("TabletDisplay", "Waiting for USB host")
         while (!stopped && surface.isValid) {
-            var streaming = false
             try {
                 Socket().use { socket ->
                     connection = socket
                     if (stopped) return
                     socket.tcpNoDelay = true
                     socket.connect(InetSocketAddress("127.0.0.1", 7000), 1500)
-                    // ADB can accept loopback and immediately close it with no host.
-                    // Only count a session once the decoder produces output.
-                    receive(socket) {
-                        if (!streaming && !stopped) {
-                            streaming = true
-                            retry.reset()
-                            status(this, true)
-                            Log.i("TabletDisplay", "Video connected")
-                        }
-                    }
+                    receive(socket)
                 }
+            } catch (_: java.io.IOException) {
+                // ADB can accept loopback connections and close them without a host.
             } catch (error: Exception) {
-                if (streaming && !stopped) Log.i("TabletDisplay", "Video disconnected: $error")
+                if (!stopped) Log.w("TabletDisplay", "Stream rejected", error)
             } finally {
                 connection = null
-                if (streaming && !stopped) status(this, false)
             }
             if (!stopped) retry.pause()
         }
     }
 
-    private fun receive(socket: Socket, firstFrame: () -> Unit) {
+    private fun receive(socket: Socket) {
         val input = DataInputStream(socket.getInputStream())
         var decoder: AvcDecoder? = null
+        var firstPacket = true
+        var configuration: ByteArray? = null
         var bytes = ByteArray(64 * 1024)
         try {
+            // Only limit startup. An unchanged desktop can legitimately send no frames.
+            socket.soTimeout = 10000
             while (!stopped) {
                 val header = input.readInt()
                 val size = header and 0xffffff
@@ -79,19 +80,43 @@ class StreamClient(
                 input.readFully(bytes, 0, size)
                 when (header ushr 24) {
                     1 -> {
+                        val next = bytes.copyOf(size)
+                        if (next.contentEquals(configuration)) continue
                         decoder?.close()
                         decoder = null
-                        decoder = AvcDecoder(surface, bytes, size, resize, firstFrame) { socket.close() }
+                        configuration = next
+                        decoder = AvcDecoder(surface, next, size, { w, h ->
+                            status(this, VideoState.STARTING, w, h)
+                        }, {
+                            if (!stopped) {
+                                retry.reset()
+                                status(this, VideoState.PLAYING, 0, 0)
+                                Log.i("TabletDisplay", "Video connected")
+                            }
+                        }) { socket.close() }
                         if (touch == null && !stopped) touch = TouchClient()
                     }
-                    2 -> checkNotNull(decoder).submit(bytes, size)
+                    2 -> {
+                        checkNotNull(decoder).submit(bytes, size)
+                        if (firstPacket) {
+                            socket.soTimeout = 0
+                            firstPacket = false
+                        }
+                    }
                     else -> error("Unknown packet type")
                 }
             }
         } finally {
             touch?.stop()
             touch = null
-            decoder?.close()
+            try {
+                decoder?.close()
+            } finally {
+                if (configuration != null && !stopped) {
+                    status(this, VideoState.RETRYING, 0, 0)
+                    Log.i("TabletDisplay", "Video disconnected")
+                }
+            }
         }
     }
 }

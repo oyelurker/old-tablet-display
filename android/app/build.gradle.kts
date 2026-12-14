@@ -13,8 +13,8 @@ android {
         manifestPlaceholders["viewerName"] = if (preview) "Display Preview" else "Old Tablet Display"
         minSdk = 21
         targetSdk = 36
-        versionCode = 2
-        versionName = "0.1.1"
+        versionCode = 5
+        versionName = "0.1.4"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

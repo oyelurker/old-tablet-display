@@ -5,6 +5,7 @@
         <!-- Only the static waiting UI is drawn by Views. MediaCodec renders to
              the separate SurfaceView surface without a UI texture copy. -->
         <activity android:name=".MainActivity" android:exported="true"
+            android:launchMode="singleTask"
             android:hardwareAccelerated="false"
             android:screenOrientation="sensorLandscape">
             <intent-filter>

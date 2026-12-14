@@ -4,6 +4,8 @@ import android.media.MediaCodec
 import android.media.MediaCodecInfo
 import android.media.MediaFormat
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import android.view.Surface
 import java.nio.ByteBuffer
@@ -20,6 +22,16 @@ class AvcDecoder(
     private val codec: MediaCodec
     private val renderer: Thread
     @Volatile private var running = true
+    private val main = Handler(Looper.getMainLooper())
+    private var revealed = false
+    private val reveal = Runnable { revealOnce(firstFrame) }
+
+    @Synchronized private fun revealOnce(firstFrame: () -> Unit) {
+        if (!running || revealed) return
+        revealed = true
+        if (Build.VERSION.SDK_INT >= 23) codec.setOnFrameRenderedListener(null, null)
+        firstFrame()
+    }
 
     init {
         val header = ByteBuffer.wrap(data, 0, size)
@@ -43,6 +55,11 @@ class AvcDecoder(
                 format.setInteger(MediaFormat.KEY_LOW_LATENCY, 1)
             }
             codec.configure(format, surface, null, 0)
+            if (Build.VERSION.SDK_INT >= 23) {
+                codec.setOnFrameRenderedListener({ _, _, _ ->
+                    if (running) reveal.run()
+                }, main)
+            }
             codec.start()
         } catch (failure: Exception) {
             codec.release()
@@ -60,7 +77,8 @@ class AvcDecoder(
                         codec.releaseOutputBuffer(index, true)
                         if (first) {
                             first = false
-                            firstFrame()
+                            // Some codecs omit the render notification for a static frame.
+                            main.postDelayed(reveal, if (Build.VERSION.SDK_INT >= 23) 500L else 0L)
                         }
                     }
                 }
@@ -83,8 +101,9 @@ class AvcDecoder(
     }
 
     fun close() {
-        running = false
+        synchronized(this) { running = false }
         renderer.join()
+        main.removeCallbacks(reveal)
         codec.release()
     }
 }
