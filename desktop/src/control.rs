@@ -20,7 +20,7 @@ impl Viewer {
     fn for_version(version: Option<u64>) -> Self {
         match version {
             None => Self::Install,
-            Some(v) if v < 2 => Self::Update,
+            Some(v) if v < 5 => Self::Update,
             _ => Self::Open,
         }
     }
@@ -114,7 +114,7 @@ fn inspect(
                             Viewer::Install => {
                                 "Install the viewer on this tablet to receive video."
                             }
-                            Viewer::Update => "A newer development viewer is available.",
+                            Viewer::Update => "The signed viewer is available.",
                             Viewer::Open => "Open the viewer, then start the display.",
                         }
                         .into(),
@@ -570,7 +570,10 @@ mod tests {
     fn viewer_actions_never_downgrade() {
         assert_eq!(Viewer::for_version(None), Viewer::Install);
         assert_eq!(Viewer::for_version(Some(1)), Viewer::Update);
-        assert_eq!(Viewer::for_version(Some(2)), Viewer::Open);
-        assert_eq!(Viewer::for_version(Some(3)), Viewer::Open);
+        assert_eq!(Viewer::for_version(Some(2)), Viewer::Update);
+        assert_eq!(Viewer::for_version(Some(3)), Viewer::Update);
+        assert_eq!(Viewer::for_version(Some(4)), Viewer::Update);
+        assert_eq!(Viewer::for_version(Some(5)), Viewer::Open);
+        assert_eq!(Viewer::for_version(Some(6)), Viewer::Open);
     }
 }

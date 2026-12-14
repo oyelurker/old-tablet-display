@@ -7,3 +7,10 @@ REF/
 /android/**/build/
 .idea/
 *.iml
+
+# Never track Android signing material.
+*.jks
+*.keystore
+*.p12
+*.dpapi
+keystore.properties

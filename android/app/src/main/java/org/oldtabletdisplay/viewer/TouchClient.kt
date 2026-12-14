@@ -12,6 +12,7 @@ import kotlin.math.roundToInt
 
 class TouchClient {
     private val lock = ReentrantLock()
+    private val retry = RetryDelay()
     private val ready = lock.newCondition()
     private val queue = LongArray(32)
     private var head = 0
@@ -30,6 +31,8 @@ class TouchClient {
 
     fun onTouch(view: View, event: MotionEvent): Boolean = lock.withLock {
         if (!connected) return false
+        if (event.actionMasked == MotionEvent.ACTION_DOWN &&
+            (event.x < 0 || event.y < 0 || event.x >= view.width || event.y >= view.height)) return false
         val action = when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 pointer = event.getPointerId(0)
@@ -76,6 +79,7 @@ class TouchClient {
 
     fun stop() {
         stopped = true
+        retry.cancel()
         disconnect()
         socket?.close()
     }
@@ -90,7 +94,6 @@ class TouchClient {
     private fun run() {
         val packet = ByteArray(6)
         val address = InetSocketAddress("127.0.0.1", 7001)
-        val retry = RetryDelay()
         while (!stopped) {
             try {
                 Socket().use { current ->

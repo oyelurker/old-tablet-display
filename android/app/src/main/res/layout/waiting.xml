@@ -5,7 +5,8 @@
         android:orientation="vertical" android:gravity="center" android:padding="24dp">
         <ImageView android:layout_width="96dp" android:layout_height="96dp"
             android:importantForAccessibility="no" android:src="@drawable/display_mark"/>
-        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+        <TextView android:id="@+id/status" android:accessibilityLiveRegion="polite"
+            android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:gravity="center" android:layout_marginTop="12dp" android:textColor="#F3F6FF"
             android:fontFamily="sans-serif-medium" android:textSize="28sp" android:text="@string/waiting_title"/>
         <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"

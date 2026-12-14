@@ -4,7 +4,7 @@ Stream a Windows desktop output over USB to a fullscreen Android tablet. To use 
 
 ## Build
 
-Use Windows x64 with stable MSVC Rust, Visual Studio C++ build tools and a Windows SDK. Install Android SDK Platform 36, Build Tools 35.0.0 and JDK 17 or 21. The CLI also needs Android Platform Tools on PATH. Set ANDROID_HOME and JAVA_HOME in the build shell.
+Use Windows x64 with stable MSVC Rust, Visual Studio C++ build tools and a Windows SDK. For Android development use SDK Platform 36, Build Tools 35.0.0 and JDK 17. The CLI also needs Android Platform Tools on PATH. Set ANDROID_HOME and JAVA_HOME in the Android build shell only.
 
 From the repository root in PowerShell run
 
@@ -17,7 +17,9 @@ cargo build --release --locked --manifest-path host/Cargo.toml
 
 ## Windows desktop preview
 
-The Phase 4E preview uses an app-local ADB client and development viewer. After building the Android APK above, run these commands from the repository root with Python 3.10+, a Windows tar.exe with Zstandard support and the Windows SDK resource compiler installed. The first staging run downloads [pinned MSYS2 components](desktop/ADB-NOTICE.md) and checks their SHA-256 hashes. Re-run staging after changing the APK or cleaning the target directory.
+The Phase 4F preview uses app-local ADB and the signed 0.1.4 viewer. The debug APK above installs as **Display Debug** and is separate from the release app.
+
+For staging, use the [verified signed APK](android/RELEASE.md) from the release build, or pass `--viewer PATH_TO_SIGNED_APK` to the staging script with an exact copy matching [viewer.lock.json](desktop/viewer.lock.json). No key is needed to stage an existing signed APK. Run these commands from the repository root with Python 3.10+, a Windows tar.exe with Zstandard support and the Windows SDK resource compiler installed. The first staging run downloads [pinned MSYS2 components](desktop/ADB-NOTICE.md) and checks their SHA-256 hashes. Re-run staging after changing the APK or cleaning the target directory.
 
 ```powershell
 cargo test --locked --manifest-path desktop/Cargo.toml
@@ -29,7 +31,7 @@ python desktop/stage.py
 Keep the generated tools folder beside the executable. A staged app needs no Python, Gradle or ADB on PATH. Use `python desktop/stage.py --profile debug` for debug builds.
 
 1. Stop the CLI first. Both hosts use loopback ports 7000 and 7001. Connect an unlocked tablet. Expand **USB setup and driver help** to enable debugging and authorize the PC. Choose a tablet if several are connected. Stop the session before switching tablets.
-2. Choose **Install Viewer** or **Update Viewer**, confirm the tablet and approve any Android prompt. Then choose **Open Viewer**. Version 0.1.1 or newer offers Open directly. A signing-key conflict requires a build signed with the original key. The app never uninstalls the viewer.
+2. Choose **Install Viewer** or **Update Viewer**, confirm the tablet and approve any Android prompt. Then choose **Open Viewer**. Version 0.1.4 or newer offers Open directly. If you still have a pre-4F debug build of **Old Tablet Display**, follow the [one-time migration](android/RELEASE.md#one-time-migration). The desktop app never uninstalls the viewer.
 3. Choose **Mirror** for the primary or another active screen. **Identify** shows the numbers. Choose **Extend** for an independent desktop. Connect and authorize the tablet before starting Extend.
 4. Choose a quality profile and click **Start Display**. High uses native dimensions. Balanced and Battery saver cap the longer edge at 1440 and 1280 pixels. Custom sets both dimensions explicitly. Measured rates can fall to zero when nothing changes.
 5. **Stop Display** ends the session. Turning off touch also releases an active drag. Closing the window can keep the session in the notification area. Click the tray icon or run the executable again to reopen. Right-click the icon for Open, Start Display, Stop Display, Restore Displays and Exit.
@@ -72,7 +74,7 @@ In a second terminal run
 
 ```powershell
 adb reverse --list
-adb shell am start -n org.oldtabletdisplay.viewer/.MainActivity
+adb shell am start -n org.oldtabletdisplay.viewer.debug/org.oldtabletdisplay.viewer.MainActivity
 ```
 
 Move a window on the selected display. Confirm the image follows, fills the available area with preserved aspect ratio, and resumes after leaving and reopening the app. The host logs the display and encoder. Use `adb logcat -s TabletDisplay` to inspect viewer errors.
@@ -81,7 +83,7 @@ The host lists active DXGI outputs with the primary first, then other outputs by
 
 Check that both reverse mappings appear. Tap targets near each corner of the video, drag a window by its title bar, and release. Check that touches in any letterbox margins have no effect and that a second finger does not take over a drag.
 
-By default the host checks `adb -d reverse --list` every two seconds and repairs missing or incorrect mappings on the single USB device. Unplug the cable with the viewer open. The tablet should show "Waiting for USB host..." until video resumes. Reconnect, check both mappings again and repeat the drag test without restarting either app.
+By default the host checks `adb -d reverse --list` every two seconds and repairs missing or incorrect mappings on the single USB device. Unplug the cable with the viewer open. The tablet should return to the connection screen until video resumes. Reconnect, check both mappings again and repeat the drag test without restarting either app.
 
 For manual setup run `adb reverse tcp:7000 tcp:7000` and `adb reverse tcp:7001 tcp:7001` before starting the host with `--skip-adb`. This disables the watcher, so restore both mappings manually after each replug. Ctrl+C stops the host. To remove mappings afterwards, run `adb reverse --remove tcp:7000` and `adb reverse --remove tcp:7001`.
 

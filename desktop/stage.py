@@ -1,5 +1,6 @@
-"""Stage the local Windows x64 preview after building the GUI and debug viewer."""
+"""Stage the local Windows x64 preview after building the GUI and signed viewer."""
 import argparse
+import filecmp
 import hashlib
 import json
 from pathlib import Path
@@ -18,13 +19,30 @@ def verify(path, expected):
         raise ValueError(f"SHA-256 mismatch for {path.name}")
 
 
-def stage(cache, target):
-    apk = ROOT.parent / "android/app/build/outputs/apk/debug/app-debug.apk"
+def copy_changed(src, dst):
+    # Windows locks loaded DLLs. Leave identical, verified ADB files in place.
+    if not Path(dst).is_file() or not filecmp.cmp(src, dst, shallow=False):
+        shutil.copy2(src, dst)
+    return dst
+
+
+def signed_viewer(prebuilt=None):
+    apk = prebuilt or ROOT.parent / "android/app/build/outputs/apk/release/viewer.apk"
+    release = json.loads((ROOT / "viewer.lock.json").read_bytes())
+    verify(apk, release["sha256"])
+    if prebuilt:
+        return apk, release
     metadata = json.loads(apk.with_name("output-metadata.json").read_bytes())
     if (metadata["applicationId"] != "org.oldtabletdisplay.viewer"
-            or metadata["elements"][0]["versionCode"] != 2
-            or metadata["elements"][0]["outputFile"] != apk.name):
-        raise ValueError("Build the regular version 2 debug viewer without -PdesignPreview")
+            or metadata["elements"][0]["versionCode"] != release["versionCode"]
+            or metadata["elements"][0]["versionName"] != release["versionName"]
+            or metadata["variantName"] != "release"):
+        raise ValueError("Build and sign the pinned release viewer without -PdesignPreview")
+    return apk, release
+
+
+def stage(cache, target, viewer=None):
+    apk, release = signed_viewer(viewer)
     cache.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=cache) as temp:
         work = Path(temp)
@@ -51,13 +69,17 @@ def stage(cache, target):
         shutil.copytree(ROOT / "adb-notices", bundle / "adb-notices")
         shutil.copyfile(ROOT / "ADB-NOTICE.md", bundle / "NOTICE.md")
         target.mkdir(parents=True, exist_ok=True)
-        shutil.copytree(bundle, target / "adb", dirs_exist_ok=True)
-        shutil.copyfile(apk, target / "viewer.apk")
+        shutil.copytree(bundle, target / "adb", dirs_exist_ok=True, copy_function=copy_changed)
+        staged = work / "viewer.apk"
+        shutil.copyfile(apk, staged)
+        verify(staged, release["sha256"])
+        staged.replace(target / "viewer.apk")
         print("Staged", target)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--profile", choices=["release", "debug"], default="release")
+    parser.add_argument("--viewer", type=Path, help="Prebuilt APK matching viewer.lock.json")
     args = parser.parse_args()
-    stage(ROOT / "target/adb-cache", ROOT / "target" / args.profile / "tools")
+    stage(ROOT / "target/adb-cache", ROOT / "target" / args.profile / "tools", args.viewer)
