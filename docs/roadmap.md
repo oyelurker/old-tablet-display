@@ -45,7 +45,7 @@ Work down the table in order, or follow the prerequisites for independent work. 
 | [ ] | [4C · Windows desktop app](#4c) | 4A, 4B | Working GUI and tray on the existing test setup |
 | [ ] | [4D · USB onboarding](#4d) | 4C | Device discovery, local ADB and viewer installation |
 | [ ] | [4E · Display setup](#4e) | 4C | Guided driver setup and safe layout restoration |
-| [ ] | [4F · Android release viewer](#4f) | 4B | Lightweight signed APK and rotation validation |
+| [x] | [4F · Android release viewer](#4f) | 4B | Lightweight signed APK and rotation validation |
 | [ ] | [4G · Session security and reliability](#4g) | 4D, 4E, 4F | Paired, tested Windows and Android beta builds |
 | [ ] | [4H · Packaging and distribution](#4h) | 4G | Installable v1.0 release candidate and public release checklist |
 
@@ -168,14 +168,16 @@ Idle samples while waiting for USB used a three-second warm-up and eight seconds
 <a id="4f"></a>
 ### 4F · Polish and sign the Android viewer
 
-- [ ] Replace the plain waiting label with a lightweight XML layout over the existing centered `SurfaceView`. Include the icon, connection status, a short USB debugging hint and expandable setup help. Show only states the viewer can observe. Keep detailed ADB authorization guidance on Windows.
-- [ ] Fade out the waiting layout when the first decoded frame reaches the surface, then set it to `GONE`. Stop decorative animations and enable touch only inside the rendered video. Restore the waiting state promptly after a disconnect.
-- [ ] Preserve decoder reuse where possible, bounded retries, state-transition logging and immersive fullscreen behavior. Test backgrounding, surface recreation and reconnects for stale callbacks and leaked workers.
-- [ ] Keep landscape as the initial default. Test portrait and landscape transitions, aspect ratio, letterbox margins and touch alignment before enabling portrait support. Record any remaining orientation restrictions in release notes.
-- [ ] Retain `org.oldtabletdisplay.viewer`. Build with JDK 17 scoped to Gradle. Increment version codes, keep the release keystore outside the repository, back it up securely and supply protected signing credentials. Test shrinking before enabling it.
-- [ ] Build `assembleRelease`, verify with [apksigner](https://developer.android.com/tools/apksigner), and record the certificate fingerprint and APK SHA-256. Document the one-time debug-to-release signature migration and test updates using the same [release signing key](https://developer.android.com/studio/publish/app-signing).
+- [x] Replace the plain waiting label with a lightweight XML layout over the existing centered `SurfaceView`. Include the icon, connection status, a short USB debugging hint and expandable setup help. Show only states the viewer can observe. Keep detailed ADB authorization guidance on Windows.
+- [x] Fade out the waiting layout when the first decoded frame reaches the surface, then set it to `GONE`. Stop decorative animations and enable touch only inside the rendered video. Restore the waiting state promptly after a disconnect.
+- [x] Preserve decoder reuse where possible, bounded retries, state-transition logging and immersive fullscreen behavior. Test backgrounding, surface recreation and reconnects for stale callbacks and leaked workers.
+- [x] Keep landscape as the initial default. Test portrait and landscape transitions, aspect ratio, letterbox margins and touch alignment before enabling portrait support. Record any remaining orientation restrictions in release notes.
+- [x] Retain `org.oldtabletdisplay.viewer`. Build with JDK 17 scoped to Gradle. Increment version codes, keep the release keystore outside the repository, back it up securely and supply protected signing credentials. Test shrinking before enabling it.
+- [x] Build `assembleRelease`, verify with [apksigner](https://developer.android.com/tools/apksigner), and record the certificate fingerprint and APK SHA-256. Document the one-time debug-to-release signature migration and test updates using the same [release signing key](https://developer.android.com/studio/publish/app-signing).
 
 **Verify** cold start, first-frame transition, background/resume, corner taps, drags, ten USB reconnects, release installation and an in-place signed upgrade. Run a 30-minute memory comparison on the 2 GB tablet. Retest the Windows installation flow with the signed APK.
+
+**Phase 4F verified on 14 December 2026.** Signed viewer 0.1.4 (code 5) passed in-place updates, rendering, lifecycle, touch and ten ADB transport reconnects on the SM-T515. Median PSS was 75.2 MiB over 30 minutes. See the [release record](../android/RELEASE.md) for the certificate, checksums, one-time debug migration, orientation checks and remaining physical cable tests.
 
 <a id="4g"></a>
 ### 4G · Secure sessions and validate reliability
