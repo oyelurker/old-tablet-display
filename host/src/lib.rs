@@ -4,10 +4,10 @@
 //! returned by start, and read [Engine::snapshot] for authoritative state.
 //! [Engine::request_stop] wakes workers without blocking the caller.
 //! [Engine::stop] joins them and reports startup or cleanup failures.
-//! With auto_display enabled, cleanup switches Windows to PC screen only.
+//! Mirror captures an existing output. Extend manages the supported virtual output.
 mod adb;
 mod capture;
-mod display;
+pub mod display;
 mod encoder;
 mod frame;
 mod h264;

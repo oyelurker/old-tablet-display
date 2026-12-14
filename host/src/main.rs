@@ -1,4 +1,4 @@
-use old_tablet_display::{Config, Engine, EventKind, Result};
+use old_tablet_display::{Config, DisplayMode, Engine, EventKind, Result};
 use std::{
     sync::atomic::{AtomicBool, Ordering},
     time::Duration,
@@ -13,9 +13,9 @@ mod tests {
     fn video_options() -> Result<()> {
         let parse = |args: &str| parse(args.split_whitespace().map(String::from));
         let defaults = parse("")?;
-        assert!(!defaults.auto_display && !defaults.skip_adb);
+        assert!(defaults.display_mode == DisplayMode::Mirror && !defaults.skip_adb);
         let manual = parse("--auto-display --skip-adb")?;
-        assert!(manual.auto_display && manual.skip_adb);
+        assert!(manual.display_mode == DisplayMode::Extend && manual.skip_adb);
         assert_eq!((defaults.width, defaults.height), (None, None));
         assert_eq!((defaults.rate.bps, defaults.rate.fps), (10_000_000, 30));
         let custom = parse("--width 1440 --height 900 --bitrate 8 --fps 60")?;
@@ -38,14 +38,15 @@ fn parse(mut args: impl Iterator<Item = String>) -> Result<Config> {
         };
         match arg.as_str() {
                 "--skip-adb" => options.skip_adb = true,
-                "--auto-display" => options.auto_display = true,
+                "--auto-display" | "--extend" => options.display_mode = DisplayMode::Extend,
+                "--mirror" => options.display_mode = DisplayMode::Mirror,
                 "--software" => options.software = true,
                 "--monitor" => options.monitor = Some(number(u32::MAX)?),
                 "--width" => options.width = Some(number(16384)? as usize),
                 "--height" => options.height = Some(number(16384)? as usize),
                 "--bitrate" => options.rate.bps = number(i32::MAX as u32 / 1_000_000)? * 1_000_000,
                 "--fps" => options.rate.fps = number(240)?,
-                _ => return Err("Usage: old-tablet-display [--monitor N] [--skip-adb] [--auto-display] [--software] [--width px] [--height px] [--bitrate mbps] [--fps n]".into()),
+                _ => return Err("Usage: old-tablet-display [--monitor N] [--skip-adb] [--mirror | --extend] [--software] [--width px] [--height px] [--bitrate mbps] [--fps n]".into()),
             }
     }
     Ok(options)

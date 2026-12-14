@@ -1,4 +1,4 @@
-use old_tablet_display::{Config, Rate};
+use old_tablet_display::{Config, DisplayMode, Rate};
 use serde::{Deserialize, Serialize};
 use std::{
     fs, io,
@@ -114,8 +114,16 @@ impl Settings {
         };
         let custom = self.quality == Quality::Custom;
         let config = Config {
-            display_number: self.display,
-            auto_display: self.auto_display,
+            display_number: if self.auto_display {
+                None
+            } else {
+                self.display
+            },
+            display_mode: if self.auto_display {
+                DisplayMode::Extend
+            } else {
+                DisplayMode::Mirror
+            },
             touch_enabled: self.touch,
             software: !self.hardware,
             max_long_edge: edge,
@@ -155,7 +163,7 @@ mod tests {
                 (edge, mbps * 1_000_000, fps)
             );
             assert_eq!(c.width, (quality == Quality::Custom).then_some(1920));
-            assert!(!c.auto_display);
+            assert_eq!(c.display_mode, DisplayMode::Mirror);
         }
         assert!(
             Settings {

@@ -70,8 +70,7 @@ pub(super) fn run(
     if session.stopped() {
         return Ok(());
     }
-    let _display = options
-        .auto_display
+    let _display = (options.display_mode == super::DisplayMode::Extend)
         .then(|| display::Extended::start(session))
         .transpose()?;
     if session.stopped() {

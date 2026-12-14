@@ -131,6 +131,18 @@ impl Adb {
         };
         Err(io::Error::other(install_hint(&msg)))
     }
+    pub(crate) fn landscape(
+        &self,
+        session: &Session,
+        serial: &mut Option<String>,
+    ) -> crate::Result<(u32, u32)> {
+        let devices = self.list(session)?;
+        select(&devices, serial)
+            .map_err(|_| "Select and authorize a connected USB tablet for Extend")?;
+        let id = serial.as_deref().ok_or("No USB tablet selected")?;
+        let text = self.run(session, &["-s", id, "shell", "wm", "size"])?;
+        physical_size(&text).ok_or_else(|| "Cannot determine tablet physical size".into())
+    }
     fn list(&self, s: &Session) -> io::Result<Vec<Device>> {
         Ok(parse_devices(&self.run(s, &["devices"])?))
     }
@@ -196,6 +208,24 @@ impl Adb {
         }
         Ok(out)
     }
+}
+
+fn physical_size(text: &str) -> Option<(u32, u32)> {
+    let (x, y) = text
+        .lines()
+        .find_map(|l| l.trim().strip_prefix("Physical size:"))?
+        .trim()
+        .split_once('x')?;
+    let (x, y) = (x.parse::<u32>().ok()?, y.parse::<u32>().ok()?);
+    (x.min(y) >= 2 && x.max(y) <= 16384).then_some((x.max(y), x.min(y)))
+}
+#[test]
+fn landscape_ignores_android_override() {
+    assert_eq!(
+        physical_size("Physical size: 1200x1920\r\nOverride size: 800x1280"),
+        Some((1920, 1200))
+    );
+    assert_eq!(physical_size("Override size: 0x0"), None);
 }
 
 fn parse_version(info: &str) -> io::Result<u64> {

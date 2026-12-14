@@ -36,10 +36,7 @@ fn select(monitors: &[Monitor], request: Option<u32>) -> Result<usize> {
             .map(|i| i as usize)
             .filter(|&i| i < monitors.len())
             .or_else(|| monitors.iter().position(|m| m.number == n)),
-        None => monitors
-            .iter()
-            .position(|m| !m.primary())
-            .or_else(|| monitors.first().map(|_| 0)),
+        None => monitors.iter().position(|m| m.primary()),
     };
     index.ok_or_else(|| "monitor unavailable".into())
 }
@@ -304,7 +301,7 @@ mod tests {
             },
         };
         let monitors = [primary, secondary];
-        assert_eq!(select(&monitors, None).unwrap(), 1);
+        assert_eq!(select(&monitors, None).unwrap(), 0);
         assert_eq!(select(&monitors, Some(1)).unwrap(), 0);
         assert_eq!(select(&monitors, Some(2)).unwrap(), 1);
         assert_eq!(select(&monitors, Some(38)).unwrap(), 1);
