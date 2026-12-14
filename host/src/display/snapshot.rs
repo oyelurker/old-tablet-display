@@ -117,7 +117,9 @@ fn decode(raw: Vec<u8>) -> Result<Layout> {
 }
 
 pub(super) fn save(layout: &Layout) -> Result<()> {
-    let path = marker()?;
+    save_to(layout, marker()?)
+}
+fn save_to(layout: &Layout, path: PathBuf) -> Result<()> {
     if path.try_exists()? {
         return Err("Restore Previous Display Layout before extending".into());
     }
@@ -133,8 +135,11 @@ pub(super) fn clear() -> Result<()> {
     Ok(fs::remove_file(marker()?)?)
 }
 pub(super) fn load() -> Result<Layout> {
+    load_from(marker()?)
+}
+fn load_from(path: PathBuf) -> Result<Layout> {
     let mut bytes = Vec::new();
-    fs::File::open(marker()?)?
+    fs::File::open(path)?
         .take(LIMIT as u64 + 1)
         .read_to_end(&mut bytes)?;
     decode(bytes)
@@ -148,4 +153,23 @@ fn rejects_truncated_or_modified_records() {
     record.extend(checksum(&record).to_le_bytes());
     record[8] = 1;
     assert!(decode(record).is_err());
+}
+
+#[test]
+fn recovery_file_survives_reopen_and_refuses_overwrite() -> Result<()> {
+    let path = std::env::temp_dir().join(format!("otd-test-{}.bin", std::process::id()));
+    let mut record = MAGIC.to_vec();
+    record.extend(1u32.to_le_bytes());
+    record.extend(1u32.to_le_bytes());
+    record.resize(16 + size_of::<Path>() + size_of::<Mode>(), 0);
+    record.extend(checksum(&record).to_le_bytes());
+    let layout = decode(record)?;
+    save_to(&layout, path.clone())?;
+    let recovered = load_from(path.clone())?;
+    assert_eq!(layout.raw, recovered.raw);
+    assert!(save_to(&layout, path.clone()).is_err());
+    assert!(recovered.check_snapshot().is_err());
+    assert!(path.exists());
+    fs::remove_file(path)?;
+    Ok(())
 }

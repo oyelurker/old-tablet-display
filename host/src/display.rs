@@ -107,6 +107,15 @@ impl Layout {
             .ok_or("Invalid display source")?;
         Ok(unsafe { m.Anonymous.sourceMode })
     }
+    fn signal(&self, path: &Path) -> Option<DISPLAYCONFIG_VIDEO_SIGNAL_INFO> {
+        let index = unsafe { path.targetInfo.Anonymous.modeInfoIdx };
+        let m = self.modes.get(index as usize)?;
+        if m.infoType != DISPLAYCONFIG_MODE_INFO_TYPE_TARGET || (m.adapterId, m.id) != target(path)
+        {
+            return None;
+        }
+        Some(unsafe { m.Anonymous.targetMode.targetVideoSignalInfo })
+    }
     fn primary(&self) -> Result<Key> {
         let mut primary = None;
         for p in &self.paths {
@@ -134,6 +143,7 @@ impl Layout {
                 self.find(target(p)).is_some_and(|q| {
                     source(p) == source(q)
                         && old.mode(p).ok() == self.mode(q).ok()
+                        && same_signal(old.signal(p), self.signal(q))
                         && p.targetInfo.rotation == q.targetInfo.rotation
                         && p.targetInfo.scaling == q.targetInfo.scaling
                         && p.targetInfo.refreshRate == q.targetInfo.refreshRate
@@ -141,7 +151,11 @@ impl Layout {
             })
     }
     fn same(&self, other: &Self) -> bool {
-        self.paths.len() == other.paths.len() && self.preserves(other, None)
+        self.paths
+            .iter()
+            .map(target)
+            .eq(other.paths.iter().map(target))
+            && self.preserves(other, None)
     }
     fn submit(&self, action: SET_DISPLAY_CONFIG_FLAGS) -> Result<()> {
         check(unsafe {
@@ -163,8 +177,15 @@ impl Layout {
         }
         Ok(())
     }
-    fn restore(&self) -> Result<()> {
+    fn check_snapshot(&self) -> Result<Key> {
         let primary = self.primary()?;
+        if self.paths.iter().any(|p| self.signal(p).is_none()) {
+            return Err("Saved layout has an invalid target mode".into());
+        }
+        Ok(primary)
+    }
+    fn restore(&self) -> Result<()> {
+        let primary = self.check_snapshot()?;
         if !Self::active()?.same(self) {
             self.apply(primary)?;
         }
@@ -196,6 +217,24 @@ impl Layout {
     }
 }
 
+fn same_signal(
+    a: Option<DISPLAYCONFIG_VIDEO_SIGNAL_INFO>,
+    b: Option<DISPLAYCONFIG_VIDEO_SIGNAL_INFO>,
+) -> bool {
+    match (a, b) {
+        (Some(a), Some(b)) => {
+            a.activeSize == b.activeSize
+                && a.totalSize == b.totalSize
+                && a.pixelRate == b.pixelRate
+                && a.hSyncFreq == b.hSyncFreq
+                && a.vSyncFreq == b.vSyncFreq
+                && a.scanLineOrdering == b.scanLineOrdering
+        }
+        (None, None) => true,
+        _ => false,
+    }
+}
+
 pub fn restore() -> Result<()> {
     let _lock = snapshot::lock()?;
     snapshot::load()?.restore()
@@ -222,6 +261,8 @@ fn exact_device_boundary() {
 fn inspect_vdd() -> Result<()> {
     let layout = Layout::active()?;
     println!("primary {:?}", layout.primary()?);
+    assert!(layout.paths.iter().all(|p| layout.signal(p).is_some()));
+    assert!(layout.same(&Layout::active()?));
     layout.submit(SDC_VALIDATE)?;
     let Driver::Enabled(id) = driver()? else {
         return Err("VDD unavailable".into());
@@ -388,7 +429,7 @@ impl Extended {
         };
         let lock = snapshot::lock()?;
         let original = Layout::active()?;
-        original.primary()?;
+        original.check_snapshot()?;
         let path = query(QDC_ALL_PATHS)?.virtual_path(&id)?;
         let key = target(&path);
         let mut guard = Self {
