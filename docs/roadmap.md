@@ -46,7 +46,7 @@ Work down the table in order, or follow the prerequisites for independent work. 
 | [ ] | [4D · USB onboarding](#4d) | 4C | Device discovery, local ADB and viewer installation |
 | [ ] | [4E · Display setup](#4e) | 4C | Guided driver setup and safe layout restoration |
 | [x] | [4F · Android release viewer](#4f) | 4B | Lightweight signed APK and rotation validation |
-| [ ] | [4G · Session security and reliability](#4g) | 4D, 4E, 4F | Paired, tested Windows and Android beta builds |
+| [x] | [4G · Session security and reliability](#4g) | 4D, 4E, 4F | Paired, tested Windows and Android beta builds |
 | [ ] | [4H · Packaging and distribution](#4h) | 4G | Installable v1.0 release candidate and public release checklist |
 
 ### Architecture and decisions
@@ -182,14 +182,14 @@ Idle samples while waiting for USB used a three-second warm-up and eight seconds
 <a id="4g"></a>
 ### 4G · Secure sessions and validate reliability
 
-The [Phase 2B protocol](protocol.md) accepts unauthenticated touch input. Treat session authentication as a prerequisite for public distribution.
+The [v2 protocol](protocol.md) requires pairing. See the [signed viewer results](../android/RELEASE.md) and [two-hour samples](verification/4g-memory.csv).
 
-- [ ] Review pairing and key storage against the API 21 minimum. Specify a versioned handshake using a reviewed cryptographic implementation, explicit user consent and fresh session credentials. Bind video and touch to the same authorized tablet.
-- [ ] Keep listeners on loopback. Reject unrelated, stale or mismatched sessions. Explain incompatible host/viewer versions and provide an update path. Prevent silent fallback to unauthenticated control.
-- [ ] Enforce the touch toggle in the host. Release a held button immediately on disable, disconnect or shutdown. Keep pairing secrets and identifying information out of exported logs.
-- [ ] Test sleep/resume, display changes, decoder failure, interrupted pairing and recovery. Update the protocol documentation alongside both implementations.
+- [x] Review pairing and key storage against the API 21 minimum. Specify a versioned handshake using a reviewed cryptographic implementation, explicit user consent and fresh session credentials. Bind video and touch to the same authorized tablet.
+- [x] Keep listeners on loopback. Reject unrelated, stale or mismatched sessions. Explain incompatible host/viewer versions and provide an update path. Prevent silent fallback to unauthenticated control.
+- [x] Enforce the touch toggle in the host. Release a held button immediately on disable, disconnect or shutdown. Keep pairing secrets and identifying information out of exported logs.
+- [x] Test sleep/resume, display changes, decoder failure, interrupted pairing and recovery. Update the protocol documentation alongside both implementations.
 
-**Verify** valid pairing and reconnection, rejected stale and unrelated connections, touch disabled during a drag and an older viewer attempting to connect. Complete a two-hour stream with stable memory, working controls and clean shutdown.
+**15 December 2026** · Pairing, interrupted pairing, reconnect, stale and unrelated clients, drag release, legacy rejection, display size changes, decoder setup failure and a two-hour stream passed. The tablet recovered on Home/resume and ADB reconnect. Secure-lock sleep/wake passed on the SM-T515. Android rendered video again and the host reauthenticated touch without a second prompt. Stop cleared both listeners, reverse mappings and the pending layout.
 
 <a id="4h"></a>
 ### 4H · Package and distribute v1.0

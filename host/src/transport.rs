@@ -6,21 +6,33 @@ use std::{
     time::{Duration, Instant},
 };
 
-pub struct Sender {
-    socket: TcpStream,
+pub struct Sender<W = crate::pairing::Secure> {
+    socket: W,
+    timer: TcpStream,
     packet: Vec<u8>,
 }
 
 impl Sender {
-    pub fn new(socket: TcpStream) -> Result<Self> {
-        socket.set_nodelay(true)?;
-        SockRef::from(&socket).set_send_buffer_size(32 * 1024)?;
+    pub fn new(socket: crate::pairing::Secure) -> Result<Self> {
+        SockRef::from(&*socket.sock).set_send_buffer_size(32 * 1024)?;
         Ok(Self {
+            timer: socket.sock.try_clone()?,
             socket,
             packet: Vec::new(),
         })
     }
-
+}
+#[cfg(test)]
+impl Sender<TcpStream> {
+    pub fn plain_test(socket: TcpStream) -> Result<Self> {
+        Ok(Self {
+            timer: socket.try_clone()?,
+            socket,
+            packet: Vec::new(),
+        })
+    }
+}
+impl<W: Write> Sender<W> {
     pub fn send(&mut self, kind: u8, payload: &[u8]) -> Result<()> {
         let len = payload.len();
         if !(1..=0xffffff).contains(&len) {
@@ -36,13 +48,14 @@ impl Sender {
             let timeout = deadline
                 .checked_duration_since(Instant::now())
                 .ok_or("TCP write deadline exceeded")?;
-            self.socket.set_write_timeout(Some(timeout))?;
+            self.timer.set_write_timeout(Some(timeout))?;
             let written = self.socket.write(remaining)?;
             if written == 0 {
                 return Err("socket closed".into());
             }
             remaining = &remaining[written..];
         }
+        self.socket.flush()?;
         Ok(())
     }
 }

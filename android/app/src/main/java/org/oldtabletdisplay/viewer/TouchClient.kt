@@ -10,7 +10,7 @@ import kotlin.concurrent.thread
 import kotlin.concurrent.withLock
 import kotlin.math.roundToInt
 
-class TouchClient {
+class TouchClient(private val grant: TouchGrant) {
     private val lock = ReentrantLock()
     private val retry = RetryDelay()
     private val ready = lock.newCondition()
@@ -101,13 +101,14 @@ class TouchClient {
                     if (stopped) return
                     current.tcpNoDelay = true
                     current.connect(address, 1500)
+                    val secure = Pairing.touch(current, grant)
                     retry.reset()
-                    val output = current.getOutputStream()
+                    val output = secure.outputStream
                     lock.withLock { connected = !stopped }
                     // Detect EOF even while idle, before the next tap.
                     thread(name = "Touch EOF") {
                         try {
-                            current.getInputStream().read()
+                            secure.inputStream.read()
                         } catch (_: IOException) {
                         } finally {
                             lock.withLock {
@@ -129,7 +130,7 @@ class TouchClient {
                         output.write(packet)
                     }
                 }
-            } catch (_: IOException) {
+            } catch (_: Exception) {
                 // ADB may disappear independently of video.
             } finally {
                 socket = null

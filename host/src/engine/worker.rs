@@ -90,13 +90,15 @@ pub(super) fn run(
         session,
         handles: Vec::new(),
     };
+    let mut authority = crate::pairing::Authority::new(session)?;
+    let tls = authority.config();
     let input = target.clone();
     let (ready, startup) = std::sync::mpsc::sync_channel(1);
     workers.spawn("touch listener", move |s| {
         let dpi = display::set_thread_dpi_awareness();
         let failed = dpi.is_err();
         if ready.send(dpi).is_ok() && !failed {
-            touch::listen(control, input, &s);
+            touch::listen(control, input, &s, tls);
         }
     })?;
     startup.recv()??;
@@ -116,10 +118,18 @@ pub(super) fn run(
         ports[0], ports[1]
     ));
     while let Some(socket) = accept(&listener, session)? {
+        let Ok((socket, lease)) = authority.video(socket, session) else {
+            if !session.stopped() && !session.0.state.lock().unwrap().view.viewer_rejected {
+                session.update(|s| s.view.viewer_rejected = true);
+                session.log("Viewer rejected. Update both apps and compare pairing codes. Restart Display to change tablets.");
+            }
+            continue;
+        };
+        session.update(|s| s.view.viewer_rejected = false);
         if let Some(display) = &extended {
             options.display_number = Some(display.output()?);
         }
-        if let Err(e) = stream(session, socket, &options, &target) {
+        if let Err(e) = stream(session, socket, lease, &options, &target) {
             session.log(format!("Session ended: {e}"));
         }
         session.disconnected();
@@ -160,12 +170,15 @@ fn publish(session: &Session, window: &mut Instant, frames: &mut u64, bytes: &mu
 }
 fn stream(
     session: &Session,
-    socket: TcpStream,
+    socket: crate::pairing::Secure,
+    lease: crate::pairing::Lease,
     options: &Config,
     target: &touch::Target,
 ) -> Result<()> {
-    socket.set_read_timeout(Some(Duration::from_millis(1)))?;
-    let probe = socket.try_clone()?;
+    socket
+        .sock
+        .set_read_timeout(Some(Duration::from_millis(1)))?;
+    let probe = socket.sock.try_clone()?;
     let mut tx = transport::Sender::new(socket)?;
     let mut source = capture::Capture::open(capture::discover(
         options.monitor,
@@ -193,7 +206,7 @@ fn stream(
     let mut pixels = Vec::new();
     let mut config = Vec::new();
     let mut retry = false;
-    let _active = target.activate(source.bounds);
+    let _active = target.activate(source.bounds, lease);
     let mut window = Instant::now();
     let (mut frames, mut bytes, mut total) = (0u64, 0u64, 0u64);
     while !session.stopped() {

@@ -7,4 +7,9 @@
     <string name="show_help">Connection help ＋</string>
     <string name="hide_help">Hide help −</string>
     <string name="instructions">Use a USB data cable. Enable USB debugging in Developer options, then allow this computer when prompted. If you use the terminal, start the Windows host.</string>
+    <string name="compare">Compare this code with your PC</string>
+    <string name="allow">Codes match</string>
+    <string name="deny">Reject</string>
+    <string name="wait_for_pc">Waiting for approval on your PC</string>
+    <string name="rejected">Pairing failed. Update both apps and restart Display on the PC.</string>
 </resources>

@@ -20,7 +20,7 @@ impl Viewer {
     fn for_version(version: Option<u64>) -> Self {
         match version {
             None => Self::Install,
-            Some(v) if v < 5 => Self::Update,
+            Some(v) if v < 6 => Self::Update,
             _ => Self::Open,
         }
     }
@@ -203,6 +203,12 @@ impl Control {
             scan: None,
             refresh_at: Instant::now(),
         }
+    }
+    pub fn pairing(&self) -> Option<host::PairRequest> {
+        self.engine.pairing()
+    }
+    pub fn answer_pairing(&self, request: host::PairRequest, accept: bool) {
+        self.engine.answer_pairing(request, accept)
     }
     pub fn active(&self) -> bool {
         self.engine.running()
@@ -414,16 +420,7 @@ impl Control {
             if event.session == self.view.session
                 && let EventKind::Log(line) = event.kind
             {
-                // Keep ADB text with potentially identifying device data out of logs.
-                if !line.starts_with("USB mapping failed:")
-                    && !line.starts_with("USB cleanup skipped:")
-                {
-                    self.record(line);
-                } else if line.starts_with("USB mapping failed:") {
-                    self.record("USB mapping failed. Check for another app using tablet ports 7000 or 7001.".into())
-                } else {
-                    self.record("Could not confirm USB cleanup. Reconnect the tablet.".into())
-                }
+                self.record(line);
             }
         }
     }
@@ -573,7 +570,7 @@ mod tests {
         assert_eq!(Viewer::for_version(Some(2)), Viewer::Update);
         assert_eq!(Viewer::for_version(Some(3)), Viewer::Update);
         assert_eq!(Viewer::for_version(Some(4)), Viewer::Update);
-        assert_eq!(Viewer::for_version(Some(5)), Viewer::Open);
+        assert_eq!(Viewer::for_version(Some(5)), Viewer::Update);
         assert_eq!(Viewer::for_version(Some(6)), Viewer::Open);
     }
 }

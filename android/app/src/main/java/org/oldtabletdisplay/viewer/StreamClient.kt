@@ -21,10 +21,11 @@ class RetryDelay {
     }
 }
 
-enum class VideoState { STARTING, PLAYING, RETRYING }
+enum class VideoState { STARTING, PLAYING, RETRYING, REJECTED }
 
 class StreamClient(
     private val surface: Surface,
+    private val prompt: (StreamClient, PairPrompt) -> Unit,
     private val status: (StreamClient, VideoState, Int, Int) -> Unit
 ) : Runnable {
     private val retry = RetryDelay()
@@ -50,8 +51,20 @@ class StreamClient(
                     if (stopped) return
                     socket.tcpNoDelay = true
                     socket.connect(InetSocketAddress("127.0.0.1", 7000), 1500)
-                    receive(socket)
+                    var prompted = false
+                    val (video, grant) = try {
+                        Pairing.video(socket, { stopped }) {
+                            prompted = true
+                            prompt(this, it)
+                        }
+                    } catch (error: java.io.IOException) {
+                        if (prompted) throw SessionRejected()
+                        throw error
+                    }
+                    video.use { receive(it, grant) }
                 }
+            } catch (_: SessionRejected) {
+                if (!stopped) status(this, VideoState.REJECTED, 0, 0)
             } catch (_: java.io.IOException) {
                 // ADB can accept loopback connections and close them without a host.
             } catch (error: Exception) {
@@ -63,7 +76,7 @@ class StreamClient(
         }
     }
 
-    private fun receive(socket: Socket) {
+    private fun receive(socket: Socket, grant: TouchGrant) {
         val input = DataInputStream(socket.getInputStream())
         var decoder: AvcDecoder? = null
         var firstPacket = true
@@ -94,7 +107,7 @@ class StreamClient(
                                 Log.i("TabletDisplay", "Video connected")
                             }
                         }) { socket.close() }
-                        if (touch == null && !stopped) touch = TouchClient()
+                        if (touch == null && !stopped) touch = TouchClient(grant)
                     }
                     2 -> {
                         checkNotNull(decoder).submit(bytes, size)

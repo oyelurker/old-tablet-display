@@ -17,7 +17,7 @@ cargo build --release --locked --manifest-path host/Cargo.toml
 
 ## Windows desktop preview
 
-The Phase 4F preview uses app-local ADB and the signed 0.1.4 viewer. The debug APK above installs as **Display Debug** and is separate from the release app.
+The Phase 4G preview uses app-local ADB and the signed 0.2.0 viewer. Install both halves together. Earlier hosts and viewers cannot pair. The debug APK above installs as **Display Debug** and is separate from the release app.
 
 For staging, use the [verified signed APK](android/RELEASE.md) from the release build, or pass `--viewer PATH_TO_SIGNED_APK` to the staging script with an exact copy matching [viewer.lock.json](desktop/viewer.lock.json). No key is needed to stage an existing signed APK. Run these commands from the repository root with Python 3.10+, a Windows tar.exe with Zstandard support and the Windows SDK resource compiler installed. The first staging run downloads [pinned MSYS2 components](desktop/ADB-NOTICE.md) and checks their SHA-256 hashes. Re-run staging after changing the APK or cleaning the target directory.
 
@@ -31,16 +31,17 @@ python desktop/stage.py
 Keep the generated tools folder beside the executable. A staged app needs no Python, Gradle or ADB on PATH. Use `python desktop/stage.py --profile debug` for debug builds.
 
 1. Stop the CLI first. Both hosts use loopback ports 7000 and 7001. Connect an unlocked tablet. Expand **USB setup and driver help** to enable debugging and authorize the PC. Choose a tablet if several are connected. Stop the session before switching tablets.
-2. Choose **Install Viewer** or **Update Viewer**, confirm the tablet and approve any Android prompt. Then choose **Open Viewer**. Version 0.1.4 or newer offers Open directly. If you still have a pre-4F debug build of **Old Tablet Display**, follow the [one-time migration](android/RELEASE.md#one-time-migration). The desktop app never uninstalls the viewer.
+2. Choose **Install Viewer** or **Update Viewer**, confirm the tablet and approve any Android prompt. Then choose **Open Viewer**. Version 0.2.0 or newer offers Open directly. If you still have a pre-4F debug build of **Old Tablet Display**, follow the [one-time migration](android/RELEASE.md#one-time-migration). The desktop app never uninstalls the viewer.
 3. Choose **Mirror** for the primary or another active screen. **Identify** shows the numbers. Choose **Extend** for an independent desktop. Connect and authorize the tablet before starting Extend.
 4. Choose a quality profile and click **Start Display**. High uses native dimensions. Balanced and Battery saver cap the longer edge at 1440 and 1280 pixels. Custom sets both dimensions explicitly. Measured rates can fall to zero when nothing changes.
-5. **Stop Display** ends the session. Turning off touch also releases an active drag. Closing the window can keep the session in the notification area. Click the tray icon or run the executable again to reopen. Right-click the icon for Open, Start Display, Stop Display, Restore Displays and Exit.
+5. Compare all eight digits on the PC and tablet within one minute. Select **Codes match** on both devices only if they agree and you initiated the connection. Otherwise choose **Reject** and stop the display. The tablet can reconnect automatically while both processes retain the session. Restart Display to switch tablets or recover after the viewer process is killed.
+6. **Stop Display** ends the session. Turning off touch also releases an active drag. Closing the window can keep the session in the notification area. Click the tray icon or run the executable again to reopen. Right-click the icon for Open, Start Display, Stop Display, Restore Displays and Exit.
 
 If Extend reports a missing driver, choose **Install Virtual Display Driver** and confirm to download the [official x64 Virtual Driver Control 2.0.1 installer](https://github.com/VirtualDrivers/Virtual-Display-Driver/releases/tag/26.12.3). The app checks the pinned SHA-256 and SignPath Foundation signature before opening setup. In Virtual Driver Control choose **Dashboard > Display driver lifecycle > Download & install** and approve the Windows prompt. Refresh after installation. **Use Mirror Mode Instead** skips setup.
 
 Before changing displays the host saves `%LOCALAPPDATA%\old-tablet-display\pending-layout.bin`. Stop or Exit restores the saved paths and modes. Hiding in the tray keeps streaming. If you rearrange screens manually, the host keeps your changes and offers **Restore Previous Display Layout**. After a forced kill, relaunch and use that banner or choose **Restore Displays** from the tray while idle. Reconnect the same monitors first. If Windows cannot validate the layout or the physical primary has changed, recovery keeps the file and blocks new Extend sessions. Mirror remains available.
 
-Settings and two rotating log files live under `%LOCALAPPDATA%\OldTabletDisplay`. **Diagnostics** can copy recent session activity. Launch preferences apply when you open the app. They do not register a Windows sign-in task. The preview uses the existing USB protocol and is intended for trusted local testing.
+Settings and two rotating log files live under `%LOCALAPPDATA%\OldTabletDisplay`. **Diagnostics** can copy recent session activity. Launch preferences apply when you open the app. They do not register a Windows sign-in task. The [paired USB protocol](docs/protocol.md) is for trusted local testing. Pairing does not limit the permissions you grant to a computer through USB debugging.
 
 ## Set up a 1920×1200 virtual display on Windows
 
@@ -76,6 +77,8 @@ In a second terminal run
 adb reverse --list
 adb shell am start -n org.oldtabletdisplay.viewer.debug/org.oldtabletdisplay.viewer.MainActivity
 ```
+
+Compare the eight digits in the host terminal with the tablet. If they agree, tap **Codes match** and enter the eight digits in the host terminal. Type `reject` to deny a request or `stop` to end the session.
 
 Move a window on the selected display. Confirm the image follows, fills the available area with preserved aspect ratio, and resumes after leaving and reopening the app. The host logs the display and encoder. Use `adb logcat -s TabletDisplay` to inspect viewer errors.
 

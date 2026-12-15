@@ -329,9 +329,9 @@ pub fn watch(session: Session, adb: Adb, mut serial: Option<String>) {
                     reverse(&session, serial.as_deref().unwrap(), args)
                 }) {
                     Ok(()) => Status::WaitingForViewer,
-                    Err(e) => {
-                        if previous != Some(Status::SetupRequired) {
-                            session.log(format!("USB mapping failed: {e}"))
+                    Err(_) => {
+                        if !session.stopped() && previous != Some(Status::SetupRequired) {
+                            session.log("USB mapping failed. Check for another app using ports 7000 or 7001.")
                         }
                         Status::SetupRequired
                     }
@@ -353,8 +353,8 @@ pub fn watch(session: Session, adb: Adb, mut serial: Option<String>) {
         && owned.contains(&true)
     {
         let cleanup = Session::default();
-        if let Err(e) = reconcile(&mut owned, true, |args| reverse(&cleanup, &id, args)) {
-            session.log(format!("USB cleanup skipped: {e}"))
+        if reconcile(&mut owned, true, |args| reverse(&cleanup, &id, args)).is_err() {
+            session.log("Could not confirm USB cleanup. Reconnect the tablet.")
         }
     }
 }

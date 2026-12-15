@@ -1,13 +1,13 @@
-# Android viewer 0.1.4
+# Android viewer 0.2.0
 
-This release is for trusted local USB testing. The viewer requests landscape in both directions. Portrait remains experimental. The host and viewer do not yet authenticate the video and touch connections. See [Phase 4G](../docs/roadmap.md#4g) before public distribution.
+This release is for trusted local USB testing. The viewer requests landscape in both directions. Portrait remains experimental. Requires a Phase 4G host and [pairing](../docs/protocol.md) on both screens. Release 0.1.4 upgrades in place.
 
 | Field | Value |
 | --- | --- |
 | Package | `org.oldtabletdisplay.viewer` |
-| Version code | 5 |
+| Version code | 6 |
 | Minimum / target Android API | 21 / 36 |
-| APK SHA-256 | `f0b133695e9181cf00dc15d0ae142d3021a576225c701d8346c35b2ed55e4a00` |
+| APK SHA-256 | `b04af3b12ce18c073436c6bad3baa0446ba5df378a93294d21a01b06dd31a2c0` |
 | Signing certificate SHA-256 | `e4f0ba7460e19308bc12c25f391c4792a4ae8d21b68fef6a779c12913afb6b4d` |
 | Signatures | v1, v2 and v3 |
 | Shrinking | Disabled in this release |
@@ -37,7 +37,7 @@ Staging pins the exact tested APK, including its build metadata. To reuse it on 
 
 ## Device checks
 
-With a 16:10 stream running, connect one authorized tablet. The following test uses a separate debug package. It requests portrait and landscape only in that activity. It checks the surface rectangle, the hidden waiting view and touch routing on both sides of the letterbox boundary. It intercepts test touches locally.
+Connect one authorized tablet and start a fresh 16:10 host session. Close the signed viewer first. Approve matching codes on both devices during the first minute of instrumentation. The following test uses a separate debug package. It requests portrait and landscape only in that activity. It checks the surface rectangle, the hidden waiting view and touch routing on both sides of the letterbox boundary. It intercepts test touches locally.
 
 ```powershell
 .\android\gradlew.bat -p android :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug
@@ -46,13 +46,41 @@ adb install -r android/app/build/outputs/apk/androidTest/debug/app-debug-android
 adb shell am instrument -w org.oldtabletdisplay.viewer.debug.test/org.oldtabletdisplay.viewer.ViewerChecks
 ```
 
-Look for `PASS`. Reopen the signed viewer afterwards. For release verification, check cold start, background/resume, ten USB reconnects, corner taps and a drag, and take 30 minutes of `adb shell dumpsys meminfo org.oldtabletdisplay.viewer` samples. Record the device, video settings and any differences from the baseline.
+Look for `PASS`. Stop Display, reopen the signed viewer and start a new session. For release verification, check cold start, background/resume, ten USB reconnects, corner taps and a drag, and take 30 minutes of `adb shell dumpsys meminfo org.oldtabletdisplay.viewer` samples. Record the device, video settings and any differences from the baseline.
 
-## Hardware results on 14 December 2026
+### Signed viewer decoder recovery
+
+Stop the regular host and open the release viewer. With a single authorized tablet and port 7000 free, run the following from the repo root. Compare codes on both screens and enter the matching digits in the test terminal. The test uses synthetic video and never opens touch or captures the desktop.
+
+```powershell
+adb reverse --no-rebind tcp:7000 tcp:7000
+if ($LASTEXITCODE) { throw "Use a free reverse mapping" }
+try {
+    $env:OTD_VIEWER_CHECK = "1"
+    cargo test --manifest-path host/Cargo.toml --locked --lib viewer_decoder_recovery -- --ignored --nocapture
+} finally {
+    Remove-Item Env:OTD_VIEWER_CHECK
+    adb reverse --remove tcp:7000
+}
+```
+
+Check the viewer log for two rendered configurations (640×400 then 640×480), a rejected configuration with a missing PPS and another rendered 640×400 picture. The test host keeps the original socket open during the fault and waits for an authenticated retry. A passing host assertion confirms the reconnect. Check the final rendered frame separately.
+
+## Viewer 0.2.0 hardware results on 15 December 2026
+
+Samsung SM-T515 running Android 11, connected by USB to Windows in Extend mode. The host rejected release 0.1.4. The signed update from code 5 to 6 succeeded without uninstalling. A copy pulled from the tablet matched the staged APK and the signer in the table.
+
+- Backgrounding during pairing interrupted the exchange. A new prompt appeared on resume. After comparing the codes and confirming both ends, Home and reopen restored video and touch without another prompt.
+- The [two-hour run](../docs/verification/4g-memory.csv) used a moving test pattern at 1920×1200, 10 Mbps target and 30 fps cap. All 121 samples had one activity and four viewer workers. Viewer PSS started at 79.1 MiB, peaked at 83.7 MiB and finished at 78.0 MiB. Median PSS was 79.2 MiB. The host working set ranged from 97.6 to 109.0 MiB.
+- Media Foundation timed out shortly after one hour. OpenH264 took over, Android rendered the new configuration and the same authenticated session continued. The test surface received a drag from (580,620) through release at (1340,620) at both ends of the run. Stop returned 0 with no reverse mappings or pending layout. A cancelled ADB poll reported a spurious warning on Stop. The follow-up build suppresses that warning when cancellation is in progress. With this build, a targeted ADB transport restart recovered video and touch without re-pairing. Stop exited cleanly with both listeners closed and no warning.
+- The synthetic decoder check rendered both resolutions, rejected the incomplete configuration and rendered a third picture after authenticated reconnect. This tests decoder setup failure, not a device codec crash.
+- The Windows TLS 1.2 test peer exercised the older protocol path. Android API 21 hardware remains untested. Debug lint reported zero errors and nine warnings, including the deliberate private trust manager described in the [protocol](../docs/protocol.md), two button styling warnings and the six prior checks. Independent review of the pairing design remains advisable before distribution.
+
+## Viewer 0.1.4 hardware results on 14 December 2026
 
 Samsung SM-T515, Android 11 (API 30), 2 GB class, USB and Windows Media Foundation at 1920x1200, 10 Mbps target and 30 fps cap. The Windows desktop app kept its existing Extend session throughout the tests.
 
-- Verified the old debug certificate, saved its APK and removed the original debug installation with consent. Installed release code 3. The Windows host's bundled ADB installer upgraded 3 to 4 and 4 to 5 and opened the viewer. The first installation timestamp stayed unchanged. The installed code 5 APK matched the SHA-256 above. Staging rejected the older signed APK.
+- Verified the old debug certificate, saved its APK and removed the original debug installation with consent. Installed release code 3. The Windows host's bundled ADB installer upgraded 3 to 4 and 4 to 5 and opened the viewer. The first installation timestamp stayed unchanged. The installed code 5 APK matched SHA-256 `f0b133695e9181cf00dc15d0ae142d3021a576225c701d8346c35b2ed55e4a00`. Staging rejected the older signed APK.
 - Android reported a 728 ms cold activity start. With animations enabled, the log recorded 190 ms from the first-frame callback to the hidden overlay (150 ms requested transition). With the tablet's normal animation scale of zero, the overlay disappeared immediately. The original scale was restored.
 - Code 4 stacked activities on repeated launches. Code 5 uses one activity and a serialized receiver with an idle timeout. Three Home/resume cycles left zero video and touch workers after five seconds in the background, then one receiver, one decoder output thread, one touch sender and one touch EOF listener after resume.
 - Ten targeted ADB transport reconnects over USB recovered in 1.67 to 4.68 seconds, median 2.76 s, from the viewer logging disconnect to video visible. This exercises software transport resets. Physical cable removal and reauthorization remain separate checks.
