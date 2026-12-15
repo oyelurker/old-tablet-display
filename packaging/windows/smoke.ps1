@@ -14,7 +14,7 @@ function Invoke-TestSetup($file) {
     if ($process.ExitCode) { throw "Setup returned $($process.ExitCode)" }
 }
 $sentinel = Join-Path $folder 'unrelated-test.txt'
-foreach ($version in '1.0.0-rc.0','1.0.0-rc.1') {
+foreach ($version in '1.0.0-rc.0','1.0.0-rc.2') {
     Invoke-TestSetup "$fixtures\$version\old-tablet-display-$version-setup.exe"
     if ((Get-ItemProperty -LiteralPath $key).DisplayVersion -ne $version) { throw 'Wrong version' }
     foreach ($file in @("$folder\tools\adb\adb.exe","$folder\tools\viewer.apk","$folder\tablet-display-desktop.exe","$folder\THIRD-PARTY.txt") + $links) {

@@ -48,6 +48,7 @@ Work down the table in order, or follow the prerequisites for independent work. 
 | [x] | [4F · Android release viewer](#4f) | 4B | Lightweight signed APK and rotation validation |
 | [x] | [4G · Session security and reliability](#4g) | 4D, 4E, 4F | Paired, tested Windows and Android beta builds |
 | [ ] | [4H · Packaging and distribution](#4h) | 4G | Installable v1.0 release candidate and public release checklist |
+| [x] | [4I · Liquid Obsidian](#4i) | 4H | Windows dashboard and shared glass icon |
 
 ### Architecture and decisions
 
@@ -206,6 +207,13 @@ The [v2 protocol](protocol.md) requires pairing. See the [signed viewer results]
 **Still open.** Exercise CI on GitHub with the approved viewer URL, resolve [distribution review items](../packaging/windows/DISTRIBUTION.md), decide Windows signing, test an actual prior build and active-session upgrade, and run first-time user validation. See [security reporting](../SECURITY.md) and [contributor instructions](../CONTRIBUTING.md).
 
 **Verify** on a clean Windows installation. Have a first-time user install, authorize, extend, reconnect and stop using only the shipped UI and instructions. Repeat in mirror mode. Verify offline operation after setup, upgrade from the previous candidate and uninstall cleanly.
+
+<a id="4i"></a>
+### 4I · Liquid Obsidian
+
+The [Display](guide/display.png) and [Settings](guide/settings.png) captures use example device data. The dark glass backdrop and monitor artwork are embedded images. The title bar, controls and status are rendered in egui. Smaller windows stack controls and hide the decorative illustration. Light mode remains available. The viewer now uses the shared mark for the launcher and waiting screen.
+
+Version 1.0.0-rc.2 includes viewer 0.2.1. Desktop checks cover mode selection, session locking and keyboard activation. Repeat the physical tablet, pairing and display recovery checks on this build before release. The 4H distribution gates still apply.
 
 <a id="performance"></a>
 ### Performance and release checks
