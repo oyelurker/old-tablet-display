@@ -67,7 +67,34 @@ fn main() -> Result<()> {
     let mut engine = Engine::default();
     let events = engine.subscribe();
     engine.start(options)?;
+    let (input, lines) = std::sync::mpsc::sync_channel(4);
+    std::thread::spawn(move || {
+        for line in std::io::stdin().lines().map_while(std::result::Result::ok) {
+            if input.send(line).is_err() {
+                break;
+            }
+        }
+    });
+    let mut shown = None;
     while !STOP.load(Ordering::Relaxed) && engine.running() {
+        let request = engine.pairing();
+        if request != shown {
+            if let Some(p) = request {
+                eprintln!(
+                    "Pair tablet {:08} - compare both screens. Confirm on tablet and enter the matching code here, or type reject.",
+                    p.code
+                );
+            }
+            shown = request;
+        }
+        if let Ok(line) = lines.try_recv() {
+            if line.trim() == "stop" {
+                break;
+            }
+            if let Some(p) = request {
+                engine.answer_pairing(p, line.trim() == format!("{:08}", p.code));
+            }
+        }
         if let Ok(event) = events.recv_timeout(Duration::from_millis(50)) {
             if let EventKind::Log(message) = event.kind {
                 eprintln!("{message}");

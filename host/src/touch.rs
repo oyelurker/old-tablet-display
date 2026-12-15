@@ -12,6 +12,7 @@ use windows::Win32::{
 struct State {
     session: crate::Session,
     bounds: Option<RECT>,
+    lease: Option<crate::pairing::Lease>,
     pressed: bool,
     disabled: bool,
 }
@@ -35,8 +36,10 @@ impl Target {
             state.release();
         }
     }
-    pub fn activate(&self, bounds: RECT) -> Active<'_> {
-        self.0.lock().unwrap().bounds = Some(bounds);
+    pub fn activate(&self, bounds: RECT, lease: crate::pairing::Lease) -> Active<'_> {
+        let mut state = self.0.lock().unwrap();
+        state.bounds = Some(bounds);
+        state.lease = Some(lease);
         Active(self)
     }
 }
@@ -45,6 +48,7 @@ impl Drop for Active<'_> {
     fn drop(&mut self) {
         let mut state = self.0.0.lock().unwrap();
         state.bounds = None;
+        state.lease = None;
         state.release();
     }
 }
@@ -140,9 +144,14 @@ impl State {
     }
 }
 
-pub fn listen(listener: TcpListener, target: Target, session: &crate::Session) {
+pub fn listen(
+    listener: TcpListener,
+    target: Target,
+    session: &crate::Session,
+    tls: Arc<rustls::ServerConfig>,
+) {
     loop {
-        let mut socket = match crate::accept(&listener, session) {
+        let socket = match crate::accept(&listener, session) {
             Ok(Some(socket)) => socket,
             Ok(None) => break,
             Err(e) => {
@@ -150,20 +159,42 @@ pub fn listen(listener: TcpListener, target: Target, session: &crate::Session) {
                 break;
             }
         };
+        let Some(lease) = target.0.lock().unwrap().lease.clone() else {
+            continue;
+        };
+        let Ok(mut socket) = crate::pairing::open(socket, tls.clone(), b'T') else {
+            continue;
+        };
+        if lease.authenticate(&mut socket).is_err() {
+            continue;
+        }
         session.touch(true);
         session.log("Touch connected");
         let result = (|| -> io::Result<()> {
-            socket.set_nodelay(true)?;
-            socket.set_read_timeout(Some(std::time::Duration::from_millis(100)))?;
+            socket
+                .sock
+                .set_read_timeout(Some(std::time::Duration::from_millis(100)))?;
             let mut packet = [0; 6];
             let mut offset = 0;
-            while !session.stopped() {
+            while !session.stopped()
+                && target
+                    .0
+                    .lock()
+                    .unwrap()
+                    .lease
+                    .as_ref()
+                    .is_some_and(|l| l.same(&lease))
+            {
                 match socket.read(&mut packet[offset..]) {
                     Ok(0) => break,
                     Ok(n) => {
                         offset += n;
                         if offset == packet.len() {
-                            target.0.lock().unwrap().packet(packet)?;
+                            let mut state = target.0.lock().unwrap();
+                            if !state.lease.as_ref().is_some_and(|l| l.same(&lease)) {
+                                break;
+                            }
+                            state.packet(packet)?;
                             offset = 0;
                         }
                     }
@@ -182,8 +213,8 @@ pub fn listen(listener: TcpListener, target: Target, session: &crate::Session) {
         })();
         target.0.lock().unwrap().release();
         session.touch(false);
-        if let Err(e) = result {
-            session.log(format!("Touch disconnected: {e}"));
+        if result.is_err() {
+            session.log("Touch disconnected");
         }
     }
     target.0.lock().unwrap().release();

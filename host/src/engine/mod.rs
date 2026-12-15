@@ -121,6 +121,7 @@ pub struct Snapshot {
     pub stats: Statistics,
     pub output_size: Option<(usize, usize)>,
     pub error: Option<String>,
+    pub viewer_rejected: bool,
 }
 #[derive(Clone, Debug)]
 pub struct Event {
@@ -142,6 +143,7 @@ struct State {
 }
 #[derive(Default)]
 struct Shared {
+    gate: crate::pairing::Gate,
     state: Mutex<State>,
     wake: Condvar,
     subscribers: Subscribers,
@@ -149,6 +151,9 @@ struct Shared {
 #[derive(Default, Clone)]
 pub(crate) struct Session(Arc<Shared>);
 impl Session {
+    pub(crate) fn gate(&self) -> &crate::pairing::Gate {
+        &self.0.gate
+    }
     fn emit(&self, id: u64, kind: EventKind) {
         let event = Event { session: id, kind };
         self.0.subscribers.lock().unwrap().retain(|tx| {
@@ -257,6 +262,14 @@ impl Engine {
         self.session.0.subscribers.lock().unwrap().push(tx);
         rx
     }
+    /// Poll separately from diagnostics. Display the code with eight digits including leading zeroes.
+    pub fn pairing(&self) -> Option<crate::PairRequest> {
+        self.session.gate().pending()
+    }
+    /// Approve only after comparing the tablet code. Stale answers have no effect.
+    pub fn answer_pairing(&self, request: crate::PairRequest, allow: bool) {
+        self.session.gate().answer(request, allow)
+    }
     pub fn snapshot(&self) -> Snapshot {
         self.session.0.state.lock().unwrap().view.clone()
     }
@@ -328,6 +341,7 @@ impl Engine {
     }
     pub fn request_stop(&self) {
         if self.running() && !self.session.stopped() {
+            self.set_touch_enabled(false);
             self.session.cancel()
         }
     }

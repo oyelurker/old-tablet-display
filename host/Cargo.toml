@@ -5,6 +5,11 @@ edition = "2024"
 license = "MIT"
 
 [dependencies]
+rustls = { version = "0.23", default-features = false, features = ["std","ring","tls12"] }
+rcgen = { version = "0.14", default-features = false, features = ["ring","crypto"] }
+ring = "0.17"
+subtle = "2.6"
+zeroize = "1.8"
 openh264 = "=0.9.10"
 socket2 = "=0.6.1"
 windows = { version = "=0.62.2", features = [

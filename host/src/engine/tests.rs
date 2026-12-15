@@ -97,8 +97,13 @@ fn restart_twenty_times() -> Result<()> {
         until(&engine, |s| s.status == Status::WaitingForViewer);
         assert!(engine.start_on(config, ports).is_err());
         let mut touch = TcpStream::connect(("127.0.0.1", ports[1]))?;
-        touch.write_all(&[0, 0])?;
-        until(&engine, |s| s.touch_connected);
+        touch.set_read_timeout(Some(Duration::from_secs(2)))?;
+        match touch.read(&mut [0]) {
+            Ok(0) => {}
+            Err(e) if e.kind() == std::io::ErrorKind::ConnectionReset => {}
+            other => panic!("Expected unauthenticated touch to close, got {other:?}"),
+        }
+        assert!(!engine.snapshot().touch_connected);
         let start = Instant::now();
         engine.stop()?;
         assert!(start.elapsed() < Duration::from_secs(3));
@@ -125,24 +130,34 @@ fn stop_during_stream_and_drag() -> Result<()> {
         ports,
     )?;
     until(&engine, |s| s.status == Status::WaitingForViewer);
-    let mut client = TcpStream::connect(("127.0.0.1", ports[0]))?;
-    client.set_read_timeout(Some(Duration::from_secs(8)))?;
+    let (mut client, _, grant) = crate::pairing::tests::pair(&engine.session, ports[0])?;
     let mut header = [0; 4];
     client.read_exact(&mut header)?;
     assert_eq!(header[0], 1);
     until(&engine, |s| s.status == Status::Streaming);
     let reader = thread::spawn(move || std::io::copy(&mut client, &mut std::io::sink()));
-    let mut touch = TcpStream::connect(("127.0.0.1", ports[1]))?;
+    let mut touch = crate::pairing::tests::connect(&engine.session, ports[1], b'T')?;
+    touch.write_all(&grant)?;
+    let mut reply = [0];
+    touch.read_exact(&mut reply)?;
+    assert_eq!(reply, [b'Y']);
     touch.write_all(&[0, 0, 0, 0, 0, 0, 1, 0, 128, 0, 128, 0])?;
     let pressed = || crate::touch::TEST_BUTTON.load(std::sync::atomic::Ordering::SeqCst);
     until(&engine, |_| pressed());
     engine.set_touch_enabled(false);
     assert!(!pressed());
+    drop(touch);
+    until(&engine, |s| !s.touch_connected);
+    let mut touch = crate::pairing::tests::connect(&engine.session, ports[1], b'T')?;
+    touch.write_all(&grant)?;
+    touch.read_exact(&mut reply)?;
+    assert_eq!(reply, [b'Y']);
     engine.set_touch_enabled(true);
     touch.write_all(&[0, 0, 0, 0, 0, 0])?;
     until(&engine, |_| pressed());
     assert_eq!(engine.snapshot().status, Status::Streaming);
-    eprintln!("Stream test {:?}", engine.snapshot());
+    engine.request_stop();
+    assert!(!pressed());
     engine.stop()?;
     assert!(!pressed());
     let _ = reader.join().unwrap();

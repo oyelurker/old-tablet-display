@@ -11,6 +11,8 @@ pub mod display;
 mod encoder;
 mod frame;
 mod h264;
+mod pairing;
+pub use pairing::PairRequest;
 mod touch;
 mod transport;
 
@@ -34,7 +36,7 @@ mod tests {
         let listener = TcpListener::bind("127.0.0.1:0")?;
         let mut client = TcpStream::connect(listener.local_addr()?)?;
         client.set_read_timeout(Some(Duration::from_secs(2)))?;
-        let mut sender = transport::Sender::new(listener.accept()?.0)?;
+        let mut sender = transport::Sender::plain_test(listener.accept()?.0)?;
         let surface = frame::Surface {
             width: 320,
             height: 240,
