@@ -2,6 +2,14 @@
 
 Stream a Windows desktop output over USB to a fullscreen Android tablet. To use the tablet as a 16:10 extended desktop, capture a second output from the separately installed Virtual Display Driver. With one active output the tablet mirrors that desktop. A second USB connection sends primary-finger taps and drags as Windows left mouse input.
 
+## Windows release candidate
+
+[Illustrated quick start](packaging/windows/QUICKSTART.md) · [Release notes](packaging/windows/RELEASE.md) · [Build and verification](packaging/windows/README.md) · [Security reporting](SECURITY.md)
+
+Version 1.0.0-rc.1 is a local test candidate. The Windows files are unsigned. The Android viewer uses the existing release certificate. Public distribution awaits the [remaining checks](docs/roadmap.md#4h).
+
+![Desktop settings](docs/guide/settings.png)
+
 ## Build
 
 Use Windows x64 with stable MSVC Rust, Visual Studio C++ build tools and a Windows SDK. For Android development use SDK Platform 36, Build Tools 35.0.0 and JDK 17. The CLI also needs Android Platform Tools on PATH. Set ANDROID_HOME and JAVA_HOME in the Android build shell only.

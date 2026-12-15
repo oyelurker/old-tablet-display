@@ -194,12 +194,16 @@ The [v2 protocol](protocol.md) requires pairing. See the [signed viewer results]
 <a id="4h"></a>
 ### 4H · Package and distribute v1.0
 
-- [ ] Add `packaging/windows/` and tagged GitHub Actions builds for the Rust host, desktop app and Android viewer. Pin build tools, protect signing secrets and document how contributors can build locally.
-- [ ] Produce a per-user x64 NSIS installer with shortcuts, local ADB, signed viewer APK, notices, upgrade handling and uninstaller. Offer a portable ZIP with the same runtime dependencies. Explain that Extend still needs an installed driver.
+- [x] Add `packaging/windows/` and tagged GitHub Actions builds for the Rust host, desktop app and Android viewer. Pin build tools, protect signing secrets and document how contributors can build locally.
+- [x] Produce a per-user x64 NSIS installer with shortcuts, local ADB, signed viewer APK, notices, upgrade handling and uninstaller. Offer a portable ZIP with the same runtime dependencies. Explain that Extend still needs an installed driver.
 - [ ] Sign and verify Windows artifacts when a signing identity is available. Publish the signing status, APK certificate fingerprint and SHA-256 checksums. Review current [Android distribution requirements](https://developer.android.com/developer-verification/guides/faq) for direct APK downloads.
 - [ ] Audit third-party notices, ADB and driver provenance, and the [OpenH264 distribution terms](https://www.openh264.org/faq.html) for the actual linked build. Record the review alongside the dependency versions.
 - [ ] Test upgrades and uninstallation. Stop active sessions, restore app-managed displays, remove owned shortcuts and mappings, offer settings removal and preserve shared drivers and unrelated ADB installations.
 - [ ] Prepare GitHub release assets including the Windows installer, portable ZIP, Android APK, CLI ZIP, checksums and third-party notices. Publish screenshots, a quick start, troubleshooting, hardware compatibility, release notes, security reporting and contributor guidance.
+
+**Local 1.0.0-rc.1 candidate, 15 December 2026.** [Packaging and verification](../packaging/windows/README.md) produced the installer, portable and CLI archives, signed viewer, notices and checksums. Both ZIPs passed all 90 file checks each. The isolated installer passed installation, same-payload version upgrade, preservation of unrelated files and removal. The extracted portable GUI exited normally on the setup signal while idle. Screenshots use an example tablet. No release has been published.
+
+**Still open.** Exercise CI on GitHub with the approved viewer URL, resolve [distribution review items](../packaging/windows/DISTRIBUTION.md), decide Windows signing, test an actual prior build and active-session upgrade, and run first-time user validation. See [security reporting](../SECURITY.md) and [contributor instructions](../CONTRIBUTING.md).
 
 **Verify** on a clean Windows installation. Have a first-time user install, authorize, extend, reconnect and stop using only the shipped UI and instructions. Repeat in mirror mode. Verify offline operation after setup, upgrade from the previous candidate and uninstall cleanly.
 
