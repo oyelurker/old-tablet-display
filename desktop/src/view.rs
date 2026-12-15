@@ -1,4 +1,5 @@
-use eframe::egui::{self, Color32 as C, *};
+use crate::glass;
+use eframe::egui::{Color32 as C, *};
 use old_tablet_display::{Monitor, Status};
 use tablet_display_desktop::control::Control;
 use tablet_display_desktop::settings::{Quality, Settings};
@@ -7,7 +8,7 @@ pub fn system_font(ctx: &Context) {
     let Some(windows) = std::env::var_os("WINDIR") else {
         return;
     };
-    let Ok(data) = std::fs::read(std::path::PathBuf::from(windows).join("Fonts/segoeui.ttf"))
+    let Ok(data) = std::fs::read(std::path::PathBuf::from(&windows).join("Fonts/segoeui.ttf"))
     else {
         return;
     };
@@ -20,7 +21,21 @@ pub fn system_font(ctx: &Context) {
         .entry(FontFamily::Proportional)
         .or_default()
         .insert(0, "Segoe UI".into());
+    let mut heading = fonts.families[&FontFamily::Proportional].clone();
+    if let Ok(data) = std::fs::read(std::path::PathBuf::from(windows).join("Fonts/seguisb.ttf")) {
+        fonts.font_data.insert(
+            "Segoe UI Semibold".into(),
+            FontData::from_owned(data).into(),
+        );
+        heading.insert(0, "Segoe UI Semibold".into());
+    }
+    let family = FontFamily::Name("Heading".into());
+    fonts.families.insert(family.clone(), heading);
     ctx.set_fonts(fonts);
+    ctx.style_mut(|s| {
+        s.text_styles
+            .insert(TextStyle::Heading, FontId::new(22., family));
+    });
 }
 
 pub fn appearance(ctx: &Context, light: bool) {
@@ -32,18 +47,21 @@ pub fn appearance(ctx: &Context, light: bool) {
     style.panel_fill = if light {
         C::from_rgb(245, 248, 253)
     } else {
-        C::from_rgb(16, 19, 31)
+        C::from_rgb(17, 17, 18)
     };
     style.window_fill = style.panel_fill;
+    style.menu_corner_radius = CornerRadius::same(20);
+    style.window_corner_radius = CornerRadius::same(22);
+    style.widgets.noninteractive.corner_radius = CornerRadius::same(18);
     style.widgets.inactive.weak_bg_fill = if light {
         C::from_rgb(220, 228, 240)
     } else {
-        C::from_rgb(40, 47, 68)
+        C::from_rgb(45, 45, 46)
     };
     style.selection.bg_fill = if light {
         C::from_rgb(173, 224, 250)
     } else {
-        C::from_rgb(31, 82, 111)
+        C::from_rgb(135, 58, 6)
     };
     for widget in [
         &mut style.widgets.inactive,
@@ -51,7 +69,7 @@ pub fn appearance(ctx: &Context, light: bool) {
         &mut style.widgets.active,
         &mut style.widgets.open,
     ] {
-        widget.corner_radius = CornerRadius::same(10);
+        widget.corner_radius = CornerRadius::same(24);
     }
     style.widgets.hovered.bg_stroke = Stroke::new(1.5_f32, accent(light));
     style.widgets.active.bg_stroke = Stroke::new(2_f32, accent(light));
@@ -62,6 +80,7 @@ pub fn appearance(ctx: &Context, light: bool) {
     });
     ctx.set_visuals(style);
     ctx.style_mut(|s| {
+        s.spacing.menu_margin = Margin::same(9);
         s.spacing.interact_size = vec2(40., 30.);
         s.spacing.item_spacing = vec2(12., 10.);
         s.spacing.button_padding = vec2(12., 6.);
@@ -74,9 +93,9 @@ pub fn appearance(ctx: &Context, light: bool) {
 }
 fn accent(light: bool) -> C {
     if light {
-        C::from_rgb(0, 87, 123)
+        C::from_rgb(155, 62, 0)
     } else {
-        C::from_rgb(134, 238, 255)
+        C::from_rgb(255, 125, 12)
     }
 }
 
@@ -98,7 +117,7 @@ fn switch(ui: &mut Ui, checked: &mut bool, label: &str) {
         ui.visuals().text_color(),
     );
     let (rect, mut response) =
-        ui.allocate_exact_size(vec2(50. + text.size().x, 32.), Sense::click());
+        ui.allocate_exact_size(vec2(ui.available_width(), 32.), Sense::click());
     if response.clicked() {
         *checked = !*checked;
         response.mark_changed();
@@ -106,9 +125,9 @@ fn switch(ui: &mut Ui, checked: &mut bool, label: &str) {
     response.widget_info(|| {
         WidgetInfo::selected(WidgetType::Checkbox, ui.is_enabled(), *checked, label)
     });
-    let track = Rect::from_center_size(pos2(rect.left() + 20., rect.center().y), vec2(40., 22.));
+    let track = Rect::from_center_size(pos2(rect.right() - 20., rect.center().y), vec2(40., 22.));
     let color = if *checked {
-        C::from_rgb(16, 136, 182)
+        glass::ORANGE
     } else {
         C::from_rgb(93, 105, 128)
     };
@@ -129,11 +148,11 @@ fn switch(ui: &mut Ui, checked: &mut bool, label: &str) {
         C::WHITE,
     );
     painter.galley(
-        pos2(rect.left() + 50., rect.center().y - text.size().y / 2.),
+        pos2(rect.left(), rect.center().y - text.size().y / 2.),
         text,
         C::WHITE,
     );
-    if response.has_focus() || response.hovered() {
+    if response.has_focus() {
         painter.rect_stroke(
             rect.expand(3.),
             8,
@@ -143,90 +162,42 @@ fn switch(ui: &mut Ui, checked: &mut bool, label: &str) {
     }
 }
 
-fn screens(ui: &mut Ui) {
-    let (r, _) = ui.allocate_exact_size(vec2(196., 96.), Sense::hover());
-    let p = ui.painter_at(r);
-    let at = |x, y| r.min + vec2(x, y);
-    let stroke = Stroke::new(2_f32, C::from_rgb(166, 181, 210));
-    p.line_segment([at(63., 76.), at(63., 89.)], stroke);
-    p.line_segment([at(44., 89.), at(82., 89.)], stroke);
-    for (x, y, w, h) in [(2., 4., 124., 74.), (110., 36., 82., 54.)] {
-        let rect = Rect::from_min_size(at(x, y), vec2(w, h));
-        p.rect_filled(rect, 6, C::from_rgb(9, 16, 34));
-        p.rect_stroke(rect, 6, stroke, StrokeKind::Inside);
-        for i in 0..20 {
-            let pts = (0..36)
-                .map(|j| {
-                    let t = j as f32 / 35.;
-                    let wave = 0.58 + 0.21 * (t * 4.3 + 0.7).sin() - i as f32 * 0.012;
-                    at(x + 6. + (w - 12.) * t, y + h * wave)
-                })
-                .collect::<Vec<_>>();
-            p.add(Shape::line(
-                pts,
-                Stroke::new(1.5_f32, C::from_rgb(65 + i * 3, 88 + i * 8, 238)),
+fn device(ui: &mut Ui, c: &mut Control) {
+    ui.vertical_centered(|ui| {
+        if ui.available_width() >= 380. {
+            glass::artwork(ui);
+        }
+        let (status, hint) = c.status();
+        let connected = c.found.viewer.is_some();
+        ui.label(RichText::new(&c.found.device).heading().size(25.));
+        if connected {
+            ui.label(
+                RichText::new("●  Connected via USB").color(if c.prefs.light {
+                    C::from_rgb(0, 100, 35)
+                } else {
+                    C::from_rgb(98, 234, 119)
+                }),
+            );
+        }
+        if c.active() || !connected || c.error.is_some() {
+            ui.strong(status);
+            ui.label(hint);
+        }
+        if c.view.status == Status::Streaming {
+            ui.label(format!(
+                "{:.1} fps  ·  {:.2} Mbps",
+                c.view.stats.fps,
+                c.view.stats.bps as f64 / 1e6
             ));
         }
-    }
+    });
 }
-
-fn device(ui: &mut Ui, c: &Control) {
-    let light = c.prefs.light;
-    let card = if light {
-        C::from_rgb(222, 235, 249)
-    } else {
-        C::from_rgb(31, 42, 67)
-    };
-    egui::Frame::new()
-        .fill(card)
-        .stroke(Stroke::new(
-            1_f32,
-            if light {
-                C::from_rgb(157, 178, 202)
-            } else {
-                C::from_rgb(80, 104, 137)
-            },
-        ))
-        .corner_radius(18)
-        .inner_margin(18)
-        .show(ui, |ui| {
-            ui.set_min_width(ui.available_width());
-            ui.horizontal(|ui| {
-                if ui.available_width() > 535. {
-                    screens(ui);
-                    ui.add_space(14.);
-                }
-                ui.vertical(|ui| {
-                    let (status, hint) = c.status();
-                    ui.label(
-                        RichText::new(status.to_uppercase())
-                            .size(12.)
-                            .strong()
-                            .color(accent(light)),
-                    );
-                    ui.label(RichText::new(&c.found.device).size(21.).strong());
-                    if c.view.status == Status::Streaming {
-                        let size = c
-                            .view
-                            .output_size
-                            .map(|(w, h)| format!("{w} × {h}"))
-                            .unwrap_or_default();
-                        ui.label(format!(
-                            "{size}   ·   {:.1} fps   ·   {:.2} Mbps measured",
-                            c.view.stats.fps,
-                            c.view.stats.bps as f64 / 1e6
-                        ));
-                    } else {
-                        ui.label(hint);
-                    }
-                });
-            });
-        });
-}
-
 fn usb_setup(ui: &mut Ui, c: &mut Control) {
     use tablet_display_desktop::control::Viewer;
     ui.horizontal_wrapped(|ui| {
+        if c.found.devices.len()<=1 && c.selected.is_none() {
+            ui.add_space(((ui.available_width()-294.)/2.).max(0.));
+        }
         if c.found.devices.len() > 1 || c.selected.is_some() {
             let mut choice = c.selected.clone();
             ui.add_enabled_ui(!c.active() && !c.busy(), |ui| {
@@ -262,14 +233,29 @@ fn usb_setup(ui: &mut Ui, c: &mut Control) {
                 }
             }
         }
+    if ui
+        .add_enabled(!c.active() && !c.busy(), Button::new("Refresh"))
+        .clicked()
+    {
+        c.refresh();
+        c.driver = None;
+    }
+    ui.menu_button("USB help",|ui|{ui.set_max_width(320.);
+        ui.label("1. Unlock the tablet. Use a USB data cable directly connected to the PC.");
+        ui.label("2. In Settings → About tablet → Software information, tap Build number seven times. Enter your PIN if prompted.");
+        ui.label("3. In Developer options enable USB debugging. Accept the authorization prompt only for a PC you trust.");
+        ui.label("4. If no tablet appears, try another cable or port. Check Device Manager for an unknown Android device and install your manufacturer's USB driver. Refresh after reconnecting.");
+        ui.hyperlink_to("Android OEM driver guide","https://developer.android.com/studio/run/oem-usb");
+        ui.label("5. Choose the tablet, install or open the viewer, check the selected display and press Start Display.");
+    });
     });
     if let Some((id, action)) = c.consent.clone() {
         if c.found.target.as_ref() != Some(&id) || c.found.viewer != Some(action) {
             c.consent = None;
         } else {
-            ui.group(|ui|{
+            glass::panel(ui).show(ui,|ui|{
                 ui.strong(format!("{} on {id}?",action.label()));
-                ui.label("Install signed viewer 0.2.0 over USB? Playback may pause. Older debug builds need a one-time manual uninstall, which deletes viewer data. This app never uninstalls it.");
+                ui.label("Install signed viewer 0.2.2 over USB? Playback may pause. Older debug builds need a one-time manual uninstall, which deletes viewer data. This app never uninstalls it.");
                 ui.horizontal(|ui|{
                     if ui.button("Cancel").clicked(){c.consent=None;}
                     if ui.button("Confirm installation").clicked(){
@@ -283,45 +269,80 @@ fn usb_setup(ui: &mut Ui, c: &mut Control) {
     if let Some(msg) = &c.feedback {
         ui.label(msg);
     }
-    ui.collapsing("USB setup and driver help",|ui|{
-        ui.label("1. Unlock the tablet. Use a USB data cable directly connected to the PC.");
-        ui.label("2. In Settings → About tablet → Software information, tap Build number seven times. Enter your PIN if prompted.");
-        ui.label("3. In Developer options enable USB debugging. Accept the authorization prompt only for a PC you trust.");
-        ui.label("4. If no tablet appears, try another cable or port. Check Device Manager for an unknown Android device and install your manufacturer's USB driver. Refresh after reconnecting.");
-        ui.hyperlink_to("Android OEM driver guide","https://developer.android.com/studio/run/oem-usb");
-        ui.label("5. Choose the tablet, install or open the viewer, check the selected display and press Start Display.");
-    });
 }
 
-fn quality(ui: &mut Ui, s: &mut Settings) {
-    ui.horizontal_wrapped(|ui| {
-        ui.strong("Quality");
-        egui::ComboBox::from_id_salt("preset")
-            .selected_text(s.quality.name())
-            .width(148.)
-            .show_ui(ui, |ui| {
-                for q in [
-                    Quality::High,
-                    Quality::Balanced,
-                    Quality::BatterySaver,
-                    Quality::Custom,
-                ] {
-                    ui.selectable_value(&mut s.quality, q, q.name());
-                }
-            });
-        if let Ok(cfg) = s.config() {
-            let size = match (cfg.max_long_edge, cfg.width, cfg.height) {
-                (Some(edge), _, _) => format!("{edge}px long edge"),
-                (_, Some(w), Some(h)) => format!("{w} × {h}"),
-                _ => "Native".into(),
-            };
-            ui.label(format!(
-                "{size}   ·   {} Mbps target   ·   {} fps max",
-                cfg.rate.bps / 1_000_000,
-                cfg.rate.fps
-            ));
-        }
+fn quality(ui: &mut Ui, s: &mut Settings, size: Option<(u32, u32)>) {
+    ui.label(RichText::new("Quality").size(17.));
+    let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 44.), Sense::click());
+    response.widget_info(|| {
+        WidgetInfo::labeled(WidgetType::ComboBox, ui.is_enabled(), s.quality.name())
     });
+    glass::pill(ui, rect, glass::Finish::Smoke, response.has_focus());
+    let p = ui.painter();
+    let color = ui.visuals().text_color();
+    p.text(
+        rect.left_center() + vec2(20., 0.),
+        Align2::LEFT_CENTER,
+        s.quality.name(),
+        FontId::proportional(17.),
+        color,
+    );
+    let arrow = rect.right_center() - vec2(22., 0.);
+    p.add(Shape::line(
+        vec![
+            arrow - vec2(6., 3.),
+            arrow + vec2(0., 3.),
+            arrow + vec2(6., -3.),
+        ],
+        Stroke::new(1.5_f32, color),
+    ));
+    if let Ok(cfg) = s.config() {
+        let size = match (cfg.max_long_edge, cfg.width, cfg.height) {
+            (Some(edge), _, _) => format!("{edge}px"),
+            (_, Some(w), Some(h)) => format!("{w} × {h}"),
+            _ => size.map_or_else(|| "Native".into(), |(w, h)| format!("{w} × {h}")),
+        };
+        p.text(
+            arrow - vec2(20., 0.),
+            Align2::RIGHT_CENTER,
+            format!("{size} · {} fps", cfg.rate.fps),
+            FontId::proportional(14.),
+            color,
+        );
+    }
+    let frame = Frame::popup(ui.style()).corner_radius(23).inner_margin(8);
+    Popup::menu(&response)
+        .frame(frame)
+        .gap(6.)
+        .width(rect.width())
+        .layout(Layout::top_down_justified(Align::Center))
+        .show(|ui| {
+            ui.set_width(rect.width() - frame.total_margin().sum().x);
+            ui.spacing_mut().item_spacing.y = 4.;
+            for q in [
+                Quality::High,
+                Quality::Balanced,
+                Quality::BatterySaver,
+                Quality::Custom,
+            ] {
+                let option = ui.add_sized(
+                    [ui.available_width(), 36.],
+                    Button::selectable(s.quality == q, RichText::new(q.name()).size(16.))
+                        .corner_radius(18),
+                );
+                if option.clicked() {
+                    s.quality = q;
+                    ui.close();
+                }
+            }
+        });
+    if let Ok(cfg) = s.config() {
+        response.on_hover_text(format!(
+            "{} Mbps target · {} fps maximum",
+            cfg.rate.bps / 1_000_000,
+            cfg.rate.fps
+        ));
+    }
     if s.quality == Quality::Custom {
         ui.horizontal_wrapped(|ui| {
             ui.label("Width");
@@ -334,26 +355,41 @@ fn quality(ui: &mut Ui, s: &mut Settings) {
     }
 }
 
-pub fn dashboard(ui: &mut Ui, c: &mut Control, identify: &mut bool) {
-    let active = c.active();
-    device(ui, c);
-    usb_setup(ui, c);
-    ui.add_space(4.);
-    ui.add_enabled_ui(!active && !c.busy(), |ui| {
-        ui.horizontal_wrapped(|ui| {
-            ui.strong("Display mode");
-            ui.selectable_value(&mut c.prefs.auto_display, false, "Mirror");
-            if ui
-                .selectable_value(&mut c.prefs.auto_display, true, "Extend")
-                .clicked()
-            {
-                c.driver = None;
-            }
-            if ui.button("Refresh").clicked() {
-                c.refresh();
-                c.driver = None;
-            }
+pub fn dashboard(ui: &mut Ui, c: &mut Control, identify: &mut bool, stopping: bool) {
+    let width = ui.available_width();
+    if width >= 730. {
+        ui.horizontal_top(|ui| {
+            ui.allocate_ui_with_layout(
+                vec2(width * 0.53, 0.),
+                Layout::top_down(Align::Min),
+                |ui| {
+                    device(ui, c);
+                    usb_setup(ui, c);
+                },
+            );
+            ui.add_space(width * 0.035);
+            ui.vertical(|ui| setup(ui, c, identify, stopping));
         });
+    } else {
+        ui.vertical_centered(|ui| {
+            ui.strong(&c.found.device);
+            ui.label(c.status().1);
+        });
+        usb_setup(ui, c);
+        setup(ui, c, identify, stopping);
+    }
+}
+fn setup(ui: &mut Ui, c: &mut Control, identify: &mut bool, stopping: bool) {
+    let active = c.active();
+    ui.label(RichText::new("Display setup").heading().size(30.));
+    ui.add_space(7.);
+    ui.label(RichText::new("Display mode").size(17.));
+    ui.add_enabled_ui(!active && !c.busy(), |ui| {
+        let before = c.prefs.auto_display;
+        glass::modes(ui, &mut c.prefs.auto_display);
+        if !before && c.prefs.auto_display {
+            c.driver = None;
+        }
     });
     if c.prefs.auto_display {
         use old_tablet_display::display::Driver;
@@ -382,7 +418,9 @@ pub fn dashboard(ui: &mut Ui, c: &mut Control, identify: &mut bool) {
                 }
                 Some(Err(_)) => "Could not check display drivers. Refresh to retry.",
             };
-            ui.label(message);
+            if !matches!(c.driver, Some(Ok(Driver::Enabled(_)))) {
+                ui.label(message);
+            }
             if !matches!(c.driver, Some(Ok(Driver::Enabled(_)))) {
                 ui.add_enabled_ui(!c.busy(), |ui| {
                     ui.horizontal_wrapped(|ui| {
@@ -447,10 +485,28 @@ pub fn dashboard(ui: &mut Ui, c: &mut Control, identify: &mut bool) {
             });
         });
     }
-    ui.separator();
-    ui.add_enabled_ui(!active, |ui| quality(ui, &mut c.prefs));
-    ui.separator();
+    ui.add_space(12.);
+    let extend = c.prefs.auto_display;
+    ui.add_enabled_ui(!active, |ui| {
+        quality(
+            ui,
+            &mut c.prefs,
+            if active {
+                c.view.output_size.map(|(w, h)| (w as u32, h as u32))
+            } else if extend {
+                c.found.native_size
+            } else {
+                None
+            },
+        )
+    });
+    ui.add_space(14.);
     switch(ui, &mut c.prefs.touch, "Touch input");
+    ui.add_space(24.);
+    glass::action(ui, c, stopping);
+    if !active {
+        return;
+    }
     let touch = if !c.prefs.touch {
         "Off"
     } else if c.view.touch_connected {
@@ -519,7 +575,7 @@ mod tests {
                 let mut input = RawInput::default();
                 if let Some(key) = key {
                     for pressed in [true, false] {
-                        input.events.push(egui::Event::Key {
+                        input.events.push(Event::Key {
                             key,
                             physical_key: None,
                             pressed,

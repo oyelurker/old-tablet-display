@@ -48,6 +48,7 @@ Work down the table in order, or follow the prerequisites for independent work. 
 | [x] | [4F · Android release viewer](#4f) | 4B | Lightweight signed APK and rotation validation |
 | [x] | [4G · Session security and reliability](#4g) | 4D, 4E, 4F | Paired, tested Windows and Android beta builds |
 | [ ] | [4H · Packaging and distribution](#4h) | 4G | Installable v1.0 release candidate and public release checklist |
+| [x] | [4I · Liquid Obsidian](#4i) | 4H | Windows dashboard and shared glass icon |
 
 ### Architecture and decisions
 
@@ -207,6 +208,13 @@ The [v2 protocol](protocol.md) requires pairing. See the [signed viewer results]
 
 **Verify** on a clean Windows installation. Have a first-time user install, authorize, extend, reconnect and stop using only the shipped UI and instructions. Repeat in mirror mode. Verify offline operation after setup, upgrade from the previous candidate and uninstall cleanly.
 
+<a id="4i"></a>
+### 4I · Liquid Obsidian
+
+The [Display](guide/display.png) and [Settings](guide/settings.png) captures use example device data. The dark glass backdrop and monitor artwork are embedded images. The title bar, controls and status are rendered in egui. Smaller windows stack controls and hide the decorative illustration. Light mode remains available. The viewer now uses the shared mark for the launcher and waiting screen.
+
+Version 1.0.0-rc.2 includes viewer 0.2.1. Desktop checks cover mode selection, session locking and keyboard activation. Repeat the physical tablet, pairing and display recovery checks on this build before release. The 4H distribution gates still apply.
+
 <a id="performance"></a>
 ### Performance and release checks
 
@@ -223,6 +231,16 @@ These are proposed targets. Record measured results for each candidate using the
 | USB recovery | Resume within 5 seconds after ADB becomes available under normal conditions | Time ten unplug/replug cycles and verify video and touch each time. |
 | Lifecycle | 20 Start/Stop cycles and a two-hour stream | Check ports, worker counts, memory, display restoration and held-button cleanup. |
 | Onboarding | Zero terminal commands for the end user | Observe an independent first-time setup on a clean Windows account. |
+
+### Version 2 idea · Guided USB installation
+
+Consider a single **Set up tablet** action in Windows that guides users through USB debugging and device authorization, then offers to install or update and open the viewer. Reuse the signed APK already bundled with Windows so slow tablets can stay offline and skip GitHub. Keep Android consent prompts and let users decline. Evaluate this flow on a low-end tablet before committing to it.
+
+### Version 2 idea · Remember trusted devices
+
+Keep the eight-digit check on both screens for first-time pairing. Offer **Remember this device** on both devices. If both sides opt in, verify their saved identities on each new connection. After that, clicking **Start Display** on Windows should connect the trusted pair without another prompt. Reconnect automatically after a brief USB interruption during an active session.
+
+Add **Settings → Trusted Devices** on both devices so either side can forget a pairing. Require confirmation on both screens again for unknown devices, changed identities or revoked trust. Keep session-only pairing when either side opts out.
 
 ### Later candidates
 

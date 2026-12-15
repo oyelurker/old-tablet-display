@@ -2,37 +2,50 @@
     android:layout_width="match_parent" android:layout_height="match_parent"
     android:fillViewport="true" android:background="@drawable/waiting_background">
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:orientation="vertical" android:gravity="center" android:padding="24dp">
-        <ImageView android:layout_width="96dp" android:layout_height="96dp"
-            android:importantForAccessibility="no" android:src="@drawable/display_mark"/>
-        <TextView android:id="@+id/status" android:accessibilityLiveRegion="polite"
-            android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:gravity="center" android:layout_marginTop="12dp" android:textColor="#F3F6FF"
-            android:fontFamily="sans-serif-medium" android:textSize="28sp" android:text="@string/waiting_title"/>
-        <LinearLayout android:id="@+id/pairing" android:layout_width="wrap_content"
-            android:layout_height="wrap_content" android:orientation="vertical"
-            android:gravity="center" android:visibility="gone">
-            <TextView android:id="@+id/code" android:saveEnabled="false" android:layout_width="wrap_content"
-                android:layout_height="wrap_content" android:textSize="36sp"
-                android:textColor="#86EEFF" android:fontFamily="monospace"/>
-            <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content">
-                <Button android:id="@+id/deny" android:layout_width="wrap_content"
-                    android:layout_height="48dp" android:text="@string/deny"/>
-                <Button android:id="@+id/allow" android:layout_width="wrap_content"
-                    android:layout_height="48dp" android:text="@string/allow"/>
+        android:orientation="vertical" android:padding="16dp">
+        <TextView style="@style/GlassLabel.Title" android:text="@string/brand"
+            android:layout_marginStart="12dp" android:textSize="20sp"
+            android:id="@+id/brand" android:drawablePadding="12dp"/>
+        <FrameLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_weight="1" android:paddingTop="12dp" android:paddingBottom="32dp">
+            <LinearLayout android:id="@+id/standby" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:layout_gravity="center"
+                android:orientation="vertical" android:gravity="center">
+                <ImageView android:id="@+id/screens" android:layout_width="match_parent"
+                    android:layout_height="220dp" android:importantForAccessibility="no"
+                    android:src="@drawable/display_screens"/>
+                <TextView android:id="@+id/status" style="@style/GlassLabel.Title"
+                    android:accessibilityLiveRegion="polite" android:drawableStart="@drawable/signal"
+                    android:drawablePadding="10dp" android:textSize="36sp" android:text="@string/waiting_title"/>
+                <TextView style="@style/GlassLabel" android:layout_marginTop="8dp"
+                    android:text="@string/waiting_hint"/>
+                <Button android:id="@+id/help" style="@style/GlassLabel.Action"
+                    android:layout_marginTop="24dp" android:paddingLeft="32dp" android:paddingRight="32dp"
+                    android:drawableStart="@drawable/question" android:drawableEnd="@drawable/down"
+                    android:drawablePadding="12dp" android:text="@string/show_help"/>
+                <TextView android:id="@+id/instructions" style="@style/GlassLabel"
+                    android:layout_marginTop="16dp" android:maxWidth="480dp" android:visibility="gone"
+                    android:accessibilityLiveRegion="polite" android:text="@string/instructions"/>
             </LinearLayout>
-        </LinearLayout>
-        <TextView android:id="@+id/hint" android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:gravity="center" android:layout_marginTop="8dp" android:textColor="#D6DEEE"
-            android:textSize="16sp" android:text="@string/waiting_hint"/>
-        <Button android:id="@+id/help" android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:layout_marginTop="24dp" android:minHeight="48dp" android:paddingLeft="24dp"
-            android:paddingRight="24dp" android:text="@string/show_help" android:textSize="16sp"
-            android:textAllCaps="false" android:textColor="#86EEFF" android:background="@drawable/help_button"/>
-        <TextView android:id="@+id/instructions" android:layout_width="wrap_content"
-            android:layout_height="wrap_content" android:layout_marginTop="16dp"
-            android:maxWidth="480dp" android:visibility="gone" android:gravity="center"
-            android:accessibilityLiveRegion="polite" android:textSize="16sp"
-            android:textColor="#D6DEEE" android:text="@string/instructions"/>
+            <LinearLayout android:id="@+id/pairing" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:layout_gravity="center"
+                android:orientation="vertical" android:padding="24dp"
+                android:gravity="center" android:visibility="gone">
+                <TextView style="@style/GlassLabel.Title" android:drawableTop="@drawable/shield"
+                    android:drawablePadding="8dp" android:text="@string/compare"/>
+                <TextView android:id="@+id/code" style="@style/GlassLabel.Title"
+                    android:saveEnabled="false" android:textSize="68sp" android:layoutDirection="ltr"
+                    android:textDirection="ltr" android:fontFeatureSettings="tnum"/>
+                <TextView style="@style/GlassLabel" android:text="@string/verify"/>
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:layout_marginTop="20dp" android:baselineAligned="false">
+                    <Button android:id="@+id/deny" style="@style/GlassLabel.Action"
+                        android:layout_width="0dp" android:layout_weight="1" android:text="@string/deny"/>
+                    <Button android:id="@+id/allow" style="@style/GlassLabel.Action"
+                        android:layout_width="0dp" android:layout_weight="1" android:layout_marginStart="16dp"
+                        android:background="@drawable/confirm_button" android:text="@string/allow"/>
+                </LinearLayout>
+            </LinearLayout>
+        </FrameLayout>
     </LinearLayout>
 </ScrollView>

@@ -1,4 +1,2 @@
-<shape xmlns:android="http://schemas.android.com/apk/res/android">
-    <gradient android:angle="315" android:startColor="#18334B"
-        android:centerColor="@color/display_background" android:endColor="#262344"/>
-</shape>
+<bitmap xmlns:android="http://schemas.android.com/apk/res/android"
+    android:gravity="fill" android:filter="true" android:src="@drawable/reflections"/>

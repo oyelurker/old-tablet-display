@@ -2393,7 +2393,7 @@ dependencies = [
 
 [[package]]
 name = "old-tablet-display"
-version = "1.0.0-rc.1"
+version = "1.0.0-rc.2"
 dependencies = [
  "openh264",
  "rcgen",
@@ -3253,11 +3253,12 @@ dependencies = [
 
 [[package]]
 name = "tablet-display-desktop"
-version = "1.0.0-rc.1"
+version = "1.0.0-rc.2"
 dependencies = [
  "eframe",
  "image",
  "old-tablet-display",
+ "raw-window-handle",
  "serde",
  "toml 0.9.12+spec-1.1.0",
  "tray-icon",

@@ -45,12 +45,17 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
             waiting.visibility == View.GONE && client?.touch?.onTouch(surface, event) == true
         }
         waiting = layoutInflater.inflate(R.layout.waiting, null)
+        waiting.prepareGlass()
         title = waiting.findViewById(R.id.status)
         val help = waiting.findViewById<View>(R.id.instructions)
         waiting.findViewById<Button>(R.id.help).apply {
             setOnClickListener {
                 val expand = help.visibility != View.VISIBLE
                 help.visibility = if (expand) View.VISIBLE else View.GONE
+                setCompoundDrawablesRelativeWithIntrinsicBounds(
+                    R.drawable.question, 0, if (expand) R.drawable.up else R.drawable.down, 0
+                )
+                if (expand) help.post { if (help.isShown) waiting.scrollTo(0, help.bottom) }
                 setText(if (expand) R.string.hide_help else R.string.show_help)
             }
         }
@@ -81,7 +86,13 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         waiting.visibility = View.VISIBLE
         title.setText(message)
         waiting.findViewById<View>(R.id.pairing).visibility = View.GONE
-        waiting.findViewById<View>(R.id.hint).visibility = View.VISIBLE
+        waiting.findViewById<View>(R.id.standby).visibility = View.VISIBLE
+        waiting.findViewById<TextView>(R.id.code).apply {
+            text = ""
+            contentDescription = null
+        }
+        waiting.findViewById<Button>(R.id.allow).setOnClickListener(null)
+        waiting.findViewById<Button>(R.id.deny).setOnClickListener(null)
     }
 
     private fun revealVideo() {
@@ -120,9 +131,13 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
             runOnUiThread {
                 if (source !== client) return@runOnUiThread
                 showWaiting(R.string.compare)
-                waiting.findViewById<View>(R.id.hint).visibility = View.GONE
+                waiting.scrollTo(0, 0)
+                waiting.findViewById<View>(R.id.standby).visibility = View.GONE
                 waiting.findViewById<View>(R.id.pairing).visibility = View.VISIBLE
-                waiting.findViewById<TextView>(R.id.code).text = request.code
+                waiting.findViewById<TextView>(R.id.code).apply {
+                    text = request.code.chunked(4).joinToString(" ")
+                    contentDescription = request.code.toList().joinToString(" ")
+                }
                 waiting.findViewById<Button>(R.id.allow).setOnClickListener {
                     request.answer(true)
                     showWaiting(R.string.wait_for_pc)

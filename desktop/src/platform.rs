@@ -10,6 +10,83 @@ use windows::{
     core::{HSTRING, w},
 };
 
+// winit normally applies the suggested WM_DPICHANGED rectangle even for
+// non-resizable windows. Keep this HWND's launch scale while crossing screens.
+// No process-wide DPI changes: capture and touch still use physical coordinates.
+unsafe extern "system" fn fixed_frame(
+    hwnd: HWND,
+    msg: u32,
+    w: WPARAM,
+    l: LPARAM,
+    id: usize,
+    _: usize,
+) -> LRESULT {
+    use windows::Win32::UI::Shell::{DefSubclassProc, RemoveWindowSubclass};
+    match msg {
+        WM_DPICHANGED => return LRESULT(0),
+        WM_SYSCOMMAND if matches!(w.0 as u32 & 0xfff0, SC_MAXIMIZE | SC_SIZE) => return LRESULT(0),
+        WM_NCDESTROY => unsafe {
+            let _ = RemoveWindowSubclass(hwnd, Some(fixed_frame), id);
+        },
+        _ => {}
+    }
+    unsafe { DefSubclassProc(hwnd, msg, w, l) }
+}
+
+pub const CORNER_RADIUS: f32 = 16.0;
+
+#[derive(Default)]
+pub struct Outline(Option<(i32, i32, i32)>);
+
+impl Outline {
+    pub fn sync(&mut self, ctx: &eframe::egui::Context, frame: &eframe::Frame) {
+        use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+        use windows::Win32::Graphics::Gdi::{CreateRoundRectRgn, DeleteObject, SetWindowRgn};
+        let Ok(handle) = frame.window_handle() else {
+            return;
+        };
+        let RawWindowHandle::Win32(win) = handle.as_raw() else {
+            return;
+        };
+        let hwnd = HWND(win.hwnd.get() as *mut _);
+        let mut bounds = RECT::default();
+        unsafe {
+            if IsIconic(hwnd).as_bool() || GetWindowRect(hwnd, &mut bounds).is_err() {
+                return;
+            }
+            if self.0.is_none() {
+                let _ = windows::Win32::UI::Shell::SetWindowSubclass(hwnd, Some(fixed_frame), 1, 0);
+            }
+            let w = bounds.right - bounds.left;
+            let h = bounds.bottom - bounds.top;
+            let diameter = if IsZoomed(hwnd).as_bool() {
+                0
+            } else {
+                (2. * CORNER_RADIUS * ctx.pixels_per_point()).round() as i32
+            };
+            let key = (w, h, diameter);
+            if self.0 == Some(key) || w <= 0 || h <= 0 {
+                return;
+            }
+            let region = if diameter == 0 {
+                None
+            } else {
+                let mask = CreateRoundRectRgn(0, 0, w + 1, h + 1, diameter, diameter);
+                if mask.is_invalid() {
+                    return;
+                }
+                Some(mask)
+            };
+            // Windows takes ownership on success. The cutouts also exclude pointer hits.
+            if SetWindowRgn(hwnd, region, true) != 0 {
+                self.0 = Some(key);
+            } else if let Some(mask) = region {
+                let _ = DeleteObject(mask.into());
+            }
+        }
+    }
+}
+
 pub fn icon() -> IconData {
     let pixels = image::load_from_memory_with_format(
         include_bytes!("../../assets/windows/app.ico"),

@@ -18,7 +18,7 @@ OutFile "candidate.exe"
 InstallDir "${ROOT}"
 Icon "app.ico"
 SetCompressor /SOLID lzma
-VIProductVersion "1.0.0.1"
+VIProductVersion "1.0.0.2"
 VIAddVersionKey "ProductName" "${NAME}"
 VIAddVersionKey "FileDescription" "Per-user setup"
 VIAddVersionKey "FileVersion" "${VERSION}"

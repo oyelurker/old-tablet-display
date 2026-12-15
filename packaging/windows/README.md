@@ -4,7 +4,7 @@ Use the [root build instructions](../../README.md#build) and Windows x64. Tested
 
 ## Local packaging
 
-Use a trusted copy of viewer 0.2.0 matching [the lock](../../desktop/viewer.lock.json). The package script also accepts the default local signed release from [Android signing](../../android/RELEASE.md). Do not change the lock for an unverified APK. Use PowerShell 7 at the repo root.
+Use a trusted copy of viewer 0.2.2 matching [the lock](../../desktop/viewer.lock.json). The package script also accepts the default local signed release from [Android signing](../../android/RELEASE.md). Do not change the lock for an unverified APK. Use PowerShell 7 at the repo root.
 
 ```powershell
 foreach ($project in 'host','desktop') {
@@ -16,7 +16,7 @@ python packaging/windows/package.py --viewer PATH_TO_SIGNED_APK
 python packaging/windows/verify.py
 ```
 
-Find the files in `desktop/target/dist/1.0.0-rc.1`. Keep SHA256SUMS with the candidate. verify.py checks the exact inventory and digests against both built executables, notices, viewer and each ADB dependency. Checksums alone do not authenticate the publisher.
+Find the files in `desktop/target/dist/1.0.0-rc.2`. Keep SHA256SUMS with the candidate. verify.py checks the exact inventory and digests against both built executables, notices, viewer and each ADB dependency. Checksums alone do not authenticate the publisher.
 
 ## Installer QA
 

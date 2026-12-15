@@ -20,7 +20,7 @@ impl Viewer {
     fn for_version(version: Option<u64>) -> Self {
         match version {
             None => Self::Install,
-            Some(v) if v < 6 => Self::Update,
+            Some(v) if v < 8 => Self::Update,
             _ => Self::Open,
         }
     }
@@ -37,6 +37,7 @@ impl Viewer {
 pub struct Discovery {
     pub displays: Vec<Monitor>,
     pub device: String,
+    pub native_size: Option<(u32, u32)>,
     pub hint: Option<String>,
     pub devices: Vec<host::Device>,
     pub target: Option<String>,
@@ -55,7 +56,15 @@ fn discover(selected: Option<String>) -> Discovery {
             Some("Check tools/adb beside the app. Restore the tools folder and refresh.".into());
         return d;
     };
-    inspect(d, devices, selected, |id| adb.viewer_version(id))
+    let mut found = inspect(d, devices, selected, |id| adb.viewer_version(id));
+    if found.viewer.is_some()
+        && let Some(id) = found.target.as_deref()
+        && let Ok((model, size)) = adb.tablet_info(id)
+    {
+        found.device = model;
+        found.native_size = size;
+    }
+    found
 }
 
 fn inspect(
@@ -571,6 +580,8 @@ mod tests {
         assert_eq!(Viewer::for_version(Some(3)), Viewer::Update);
         assert_eq!(Viewer::for_version(Some(4)), Viewer::Update);
         assert_eq!(Viewer::for_version(Some(5)), Viewer::Update);
-        assert_eq!(Viewer::for_version(Some(6)), Viewer::Open);
+        assert_eq!(Viewer::for_version(Some(6)), Viewer::Update);
+        assert_eq!(Viewer::for_version(Some(7)), Viewer::Update);
+        assert_eq!(Viewer::for_version(Some(8)), Viewer::Open);
     }
 }
