@@ -62,13 +62,20 @@ The Android viewer’s median memory use was **79.2 MiB** (PSS) during the [two-
 
 You’ll need a **Windows x64 PC**, an **Android tablet** and a **USB data cable**. A charging-only cable won’t work. The viewer targets Android 5.0 and newer. So far we’ve tested on Android 11.
 
+### What do I need to download?
+
+Start with **one Windows package**. Choose the installer or the portable ZIP. Both include the Android viewer (APK) and the USB connection tool (ADB). Windows can install the viewer directly on your tablet over USB, even if the tablet is offline.
+
+- **Mirror** works without a virtual display driver.
+- **Extend** needs a separate, signed Virtual Display Driver on the PC. The app can download its setup tool for you. [See the one-time steps below](#set-up-extend-on-windows).
+
 ## Quick start
 
-If you have a trusted Windows test package, verify it against the supplied checksums, then install it or extract the entire portable ZIP.
+If you have a trusted Windows test package, verify it against the supplied checksums, then install it or extract the entire portable ZIP. Keep the `tools` folder beside the Windows app.
 
 1. **Connect the tablet.** Unlock it, enable **USB debugging** in Android Developer options and connect the cable. Authorize only a PC you trust.
 2. **Install the viewer from Windows.** Select your tablet, click **Install Viewer** or **Update Viewer**, approve any Android prompt, then click **Open Viewer**. The tablet doesn’t need to download the APK from GitHub.
-3. **Choose Mirror or Extend.** For Extend, follow **Install Virtual Display Driver** if prompted. First-time driver setup needs internet access and administrator approval. You can choose **Use Mirror Mode Instead**.
+3. **Choose Mirror or Extend.** For a second desktop, [set up Extend](#set-up-extend-on-windows) before continuing. For a copy of your screen, select **Mirror** and go straight to step 4.
 4. **Click Start Display.** Compare all eight digits and choose **Codes match** on both screens within one minute. Reject unexpected requests or mismatched codes.
 5. **Try it out.** Drag a window by its title bar and tap a control on the tablet. When you’re done, click **Stop Display**. Closing the window can leave the session running in the tray.
 
@@ -77,10 +84,21 @@ If you have a trusted Windows test package, verify it against the supplied check
   <br><sub>The waiting screen on the Samsung Galaxy Tab A before you click Start Display.</sub>
 </p>
 
+### Set up Extend on Windows
+
+If **Extend** is already available without a driver warning, skip installation. Otherwise, the first setup needs internet access on the PC and Windows administrator approval.
+
+1. Select **Extend** in Old Tablet Display. Click **Install Virtual Display Driver** and confirm **Download and open setup**.
+2. Finish installing **Virtual Driver Control**. This installs the management app. You still need to install the driver in the next step.
+3. Open **Virtual Driver Control → Dashboard → Display driver lifecycle**. Choose **Download & install** and approve the Windows prompt. Your screens may flicker briefly.
+4. Once you see **Driver online**, return to Old Tablet Display and click **Refresh**. Keep **Extend** selected, click **Start Display** and confirm the matching codes on both screens.
+
+If the driver is already installed but disabled, open **Device Manager → Display adapters**, enable **Virtual Display Driver** and click **Refresh** in Old Tablet Display. If you can’t install drivers on this PC, choose **Use Mirror Mode Instead**.
+
 <details>
 <summary><b>Stuck during setup?</b></summary>
 
-- **No tablet listed?** Unlock it, try another data cable and check for the Android authorization prompt. Open **USB help** on Windows or **Connection help** on the tablet.
+- **No tablet listed?** Unlock it, try another data cable and check for the Android authorization prompt. Open **USB help** on Windows. If Device Manager shows an unknown Android device, you may need the [tablet manufacturer’s USB driver](https://developer.android.com/studio/run/oem-usb). This is separate from the display driver for Extend.
 - **Asked to pair again?** Each new Start Display session requires approval on both screens. A brief cable disconnect can resume without pairing if both apps keep the session alive.
 - **Layout changed after a crash?** Reconnect the original monitors and choose **Restore Previous Display Layout** on startup or **Restore Displays** from the tray.
 
