@@ -194,6 +194,22 @@ impl App {
                             }
                         });
                         ui.add_space(4.);
+                        if let Some(request) = c.pairing() {
+                            ui.group(|ui| {
+                                ui.heading(format!("Pair tablet   {:08}", request.code));
+                                ui.label("Compare both screens. Approve only if all eight digits match.");
+                                ui.horizontal(|ui| {
+                                    if ui.button("Reject").clicked() {
+                                        c.answer_pairing(request, false);
+                                    }
+                                    if ui.button("Codes match").clicked() {
+                                        c.answer_pairing(request, true);
+                                    }
+                                });
+                            });
+                        } else if active && c.view.viewer_rejected {
+                            ui.label("Viewer rejected. Stop Display, update to viewer 0.2.0 and start again.");
+                        }
                         if c.pending {
                             ui.strong("A previous session left a saved display layout.");
                             if ui
@@ -265,7 +281,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             if app.hidden {
                 let requested = app.instance.wait()?;
                 app.control.drain();
-                if app.commands() || requested {
+                if app.commands() || requested || app.control.pairing().is_some() {
                     app.hidden = false;
                 }
                 continue;

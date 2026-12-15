@@ -80,6 +80,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         waiting.alpha = 1f
         waiting.visibility = View.VISIBLE
         title.setText(message)
+        waiting.findViewById<View>(R.id.pairing).visibility = View.GONE
+        waiting.findViewById<View>(R.id.hint).visibility = View.VISIBLE
     }
 
     private fun revealVideo() {
@@ -114,7 +116,23 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
             return
         }
         if (client != null) return
-        val next = StreamClient(view.holder.surface) { source, state, width, height ->
+        val next = StreamClient(view.holder.surface, { source, request ->
+            runOnUiThread {
+                if (source !== client) return@runOnUiThread
+                showWaiting(R.string.compare)
+                waiting.findViewById<View>(R.id.hint).visibility = View.GONE
+                waiting.findViewById<View>(R.id.pairing).visibility = View.VISIBLE
+                waiting.findViewById<TextView>(R.id.code).text = request.code
+                waiting.findViewById<Button>(R.id.allow).setOnClickListener {
+                    request.answer(true)
+                    showWaiting(R.string.wait_for_pc)
+                }
+                waiting.findViewById<Button>(R.id.deny).setOnClickListener {
+                    request.answer(false)
+                    showWaiting(R.string.rejected)
+                }
+            }
+        }) { source, state, width, height ->
             runOnUiThread {
                 if (source !== client) return@runOnUiThread
                 when (state) {
@@ -125,6 +143,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
                         showWaiting(R.string.starting_title)
                     }
                     VideoState.PLAYING -> revealVideo()
+                    VideoState.REJECTED -> showWaiting(R.string.rejected)
                     VideoState.RETRYING -> showWaiting(R.string.retrying_title)
                 }
             }

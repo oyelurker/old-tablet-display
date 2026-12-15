@@ -9,7 +9,20 @@
             android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:gravity="center" android:layout_marginTop="12dp" android:textColor="#F3F6FF"
             android:fontFamily="sans-serif-medium" android:textSize="28sp" android:text="@string/waiting_title"/>
-        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+        <LinearLayout android:id="@+id/pairing" android:layout_width="wrap_content"
+            android:layout_height="wrap_content" android:orientation="vertical"
+            android:gravity="center" android:visibility="gone">
+            <TextView android:id="@+id/code" android:saveEnabled="false" android:layout_width="wrap_content"
+                android:layout_height="wrap_content" android:textSize="36sp"
+                android:textColor="#86EEFF" android:fontFamily="monospace"/>
+            <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content">
+                <Button android:id="@+id/deny" android:layout_width="wrap_content"
+                    android:layout_height="48dp" android:text="@string/deny"/>
+                <Button android:id="@+id/allow" android:layout_width="wrap_content"
+                    android:layout_height="48dp" android:text="@string/allow"/>
+            </LinearLayout>
+        </LinearLayout>
+        <TextView android:id="@+id/hint" android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:gravity="center" android:layout_marginTop="8dp" android:textColor="#D6DEEE"
             android:textSize="16sp" android:text="@string/waiting_hint"/>
         <Button android:id="@+id/help" android:layout_width="wrap_content" android:layout_height="wrap_content"

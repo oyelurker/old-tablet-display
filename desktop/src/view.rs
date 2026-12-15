@@ -269,7 +269,7 @@ fn usb_setup(ui: &mut Ui, c: &mut Control) {
         } else {
             ui.group(|ui|{
                 ui.strong(format!("{} on {id}?",action.label()));
-                ui.label("Install signed viewer 0.1.4 over USB? Playback may pause. Older debug builds need a one-time manual uninstall, which deletes viewer data. This app never uninstalls it.");
+                ui.label("Install signed viewer 0.2.0 over USB? Playback may pause. Older debug builds need a one-time manual uninstall, which deletes viewer data. This app never uninstalls it.");
                 ui.horizontal(|ui|{
                     if ui.button("Cancel").clicked(){c.consent=None;}
                     if ui.button("Confirm installation").clicked(){

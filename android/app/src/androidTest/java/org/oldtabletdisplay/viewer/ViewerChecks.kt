@@ -36,7 +36,7 @@ class ViewerChecks : Instrumentation() {
         val code = try {
             startActivitySync(Intent(targetContext, MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            awaitVideo(false, report)
+            awaitVideo(false, report, 80_000) // Includes up to 60 seconds for manual pairing.
             rotate(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT)
             awaitVideo(true, report)
             rotate(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE)
@@ -54,8 +54,8 @@ class ViewerChecks : Instrumentation() {
         runOnMainSync { current?.requestedOrientation = orientation }
     }
 
-    private fun awaitVideo(portrait: Boolean, report: StringBuilder) {
-        val deadline = SystemClock.elapsedRealtime() + 20_000
+    private fun awaitVideo(portrait: Boolean, report: StringBuilder, timeout: Long = 20_000) {
+        val deadline = SystemClock.elapsedRealtime() + timeout
         while (SystemClock.elapsedRealtime() < deadline) {
             var ready = false
             var failure: Throwable? = null
