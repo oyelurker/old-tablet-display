@@ -236,6 +236,12 @@ These are proposed targets. Record measured results for each candidate using the
 
 Consider a single **Set up tablet** action in Windows that guides users through USB debugging and device authorization, then offers to install or update and open the viewer. Reuse the signed APK already bundled with Windows so slow tablets can stay offline and skip GitHub. Keep Android consent prompts and let users decline. Evaluate this flow on a low-end tablet before committing to it.
 
+### Version 2 idea · Remember trusted devices
+
+Keep the eight-digit check on both screens for first-time pairing. Offer **Remember this device** on both devices. If both sides opt in, verify their saved identities on each new connection. After that, clicking **Start Display** on Windows should connect the trusted pair without another prompt. Reconnect automatically after a brief USB interruption during an active session.
+
+Add **Settings → Trusted Devices** on both devices so either side can forget a pairing. Require confirmation on both screens again for unknown devices, changed identities or revoked trust. Keep session-only pairing when either side opts out.
+
 ### Later candidates
 
 Revisit Wi-Fi, audio, multiple tablets, stylus pressure, HEVC/AV1, high-refresh streaming, automatic updates and alternatives to USB debugging after v1.0. Keep custom display driver development, cloud accounts and remote internet access outside Phase 4.
