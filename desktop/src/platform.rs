@@ -38,21 +38,24 @@ fn wake_window() {
 }
 
 // An auto-reset event also queues an Open if a second launch races startup.
-pub struct Instance(HANDLE);
+pub struct Instance(HANDLE, HANDLE);
 impl Instance {
     pub fn claim() -> windows::core::Result<Option<Self>> {
         unsafe {
-            let event = Self(CreateEventW(
-                None,
-                false,
-                false,
-                w!("Local\\OldTabletDisplay.Open.v1"),
-            )?);
-            if GetLastError() == ERROR_ALREADY_EXISTS {
+            let open = CreateEventW(None, false, false, w!("Local\\OldTabletDisplay.Open.v1"))?;
+            let existing = GetLastError() == ERROR_ALREADY_EXISTS;
+            let mut event = Self(open, HANDLE::default());
+            if existing {
                 SetEvent(event.0)?;
                 wake_window();
                 return Ok(None);
             }
+            event.1 = CreateEventW(
+                None,
+                false,
+                false,
+                w!("Local\\OldTabletDisplay.SetupExit.v1"),
+            )?;
             Ok(Some(event))
         }
     }
@@ -78,6 +81,9 @@ impl Instance {
             Ok(result == WAIT_OBJECT_0)
         }
     }
+    pub fn setup_exit(&self) -> bool {
+        unsafe { WaitForSingleObject(self.1, 0) == WAIT_OBJECT_0 }
+    }
     pub fn requested(&self) -> bool {
         unsafe { WaitForSingleObject(self.0, 0) == WAIT_OBJECT_0 }
     }
@@ -85,6 +91,9 @@ impl Instance {
 impl Drop for Instance {
     fn drop(&mut self) {
         unsafe {
+            if !self.1.is_invalid() {
+                let _ = CloseHandle(self.1);
+            }
             let _ = CloseHandle(self.0);
         }
     }
