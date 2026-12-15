@@ -44,6 +44,10 @@ impl App {
 
 impl App {
     fn commands(&mut self) -> bool {
+        // Route setup through the same teardown as Exit in the tray.
+        if self.instance.setup_exit() {
+            self.exiting = true;
+        }
         let mut open = self.instance.requested();
         if let Some(tray) = &mut self.tray {
             for cmd in tray.actions.try_iter() {

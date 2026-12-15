@@ -62,7 +62,14 @@ unsafe extern "system" fn on_control(event: u32) -> windows::core::BOOL {
 }
 
 fn main() -> Result<()> {
-    let options = parse(std::env::args().skip(1))?;
+    let mut options = parse(std::env::args().skip(1))?;
+    if std::env::current_exe()?
+        .with_file_name("tools")
+        .join("adb/adb.exe")
+        .is_file()
+    {
+        options.adb = old_tablet_display::Adb::bundled()?;
+    }
     unsafe { SetConsoleCtrlHandler(Some(on_control), true) }?;
     let mut engine = Engine::default();
     let events = engine.subscribe();
