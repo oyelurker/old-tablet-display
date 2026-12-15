@@ -232,6 +232,10 @@ These are proposed targets. Record measured results for each candidate using the
 | Lifecycle | 20 Start/Stop cycles and a two-hour stream | Check ports, worker counts, memory, display restoration and held-button cleanup. |
 | Onboarding | Zero terminal commands for the end user | Observe an independent first-time setup on a clean Windows account. |
 
+### Version 2 idea · Guided USB installation
+
+Consider a single **Set up tablet** action in Windows that guides users through USB debugging and device authorization, then offers to install or update and open the viewer. Reuse the signed APK already bundled with Windows so slow tablets can stay offline and skip GitHub. Keep Android consent prompts and let users decline. Evaluate this flow on a low-end tablet before committing to it.
+
 ### Later candidates
 
 Revisit Wi-Fi, audio, multiple tablets, stylus pressure, HEVC/AV1, high-refresh streaming, automatic updates and alternatives to USB debugging after v1.0. Keep custom display driver development, cloud accounts and remote internet access outside Phase 4.
