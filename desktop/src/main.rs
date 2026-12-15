@@ -158,7 +158,7 @@ impl App {
                                 });
                             });
                         } else if active && c.view.viewer_rejected {
-                            ui.label("Viewer rejected. Stop Display, update to viewer 0.2.1 and start again.");
+                            ui.label("Viewer rejected. Stop Display, update to viewer 0.2.2 and start again.");
                         }
                         if c.pending {
                             glass::panel(ui).show(ui, |ui| {

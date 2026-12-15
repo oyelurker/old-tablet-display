@@ -4,7 +4,7 @@ Use the [root build instructions](../../README.md#build) and Windows x64. Tested
 
 ## Local packaging
 
-Use a trusted copy of viewer 0.2.1 matching [the lock](../../desktop/viewer.lock.json). The package script also accepts the default local signed release from [Android signing](../../android/RELEASE.md). Do not change the lock for an unverified APK. Use PowerShell 7 at the repo root.
+Use a trusted copy of viewer 0.2.2 matching [the lock](../../desktop/viewer.lock.json). The package script also accepts the default local signed release from [Android signing](../../android/RELEASE.md). Do not change the lock for an unverified APK. Use PowerShell 7 at the repo root.
 
 ```powershell
 foreach ($project in 'host','desktop') {

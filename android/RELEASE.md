@@ -1,13 +1,13 @@
-# Android viewer 0.2.1
+# Android viewer 0.2.2
 
 This release is for trusted local USB testing. The viewer requests landscape in both directions. Portrait remains experimental. Requires a Phase 4G host and [pairing](../docs/protocol.md) on both screens. Release 0.1.4 upgrades in place.
 
 | Field | Value |
 | --- | --- |
 | Package | `org.oldtabletdisplay.viewer` |
-| Version code | 7 |
+| Version code | 8 |
 | Minimum / target Android API | 21 / 36 |
-| APK SHA-256 | `929907c2a0695027781736759c886a7261bbaf48abb941f88fda7437fccc196a` |
+| APK SHA-256 | `1d4ac5a4a23242d9f27940792a58bf72a5e94b722e4cdac08572d6ab8d4d1657` |
 | Signing certificate SHA-256 | `e4f0ba7460e19308bc12c25f391c4792a4ae8d21b68fef6a779c12913afb6b4d` |
 | Signatures | v1, v2 and v3 |
 | Shrinking | Disabled in this release |
@@ -65,6 +65,10 @@ try {
 ```
 
 Check the viewer log for two rendered configurations (640×400 then 640×480), a rejected configuration with a missing PPS and another rendered 640×400 picture. The test host keeps the original socket open during the fault and waits for an authenticated retry. A passing host assertion confirms the reconnect. Check the final rendered frame separately.
+
+## Viewer 0.2.2
+
+The waiting and pairing screens use the Windows artwork and pre-rendered glass reflections. Check Connection help, compare all eight digits including leading zeros, and verify both Reject and Codes match on a new pairing. The USB transport and pairing protocol are unchanged.
 
 ## Viewer 0.2.1
 

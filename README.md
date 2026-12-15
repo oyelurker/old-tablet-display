@@ -25,7 +25,7 @@ cargo build --release --locked --manifest-path host/Cargo.toml
 
 ## Windows desktop preview
 
-The Phase 4I preview uses app-local ADB and the signed 0.2.1 viewer. Install both halves together. Pairing requires Phase 4G or newer. The debug APK above installs as **Display Debug** and is separate from the release app.
+The Phase 4I preview uses app-local ADB and the signed 0.2.2 viewer. Install both halves together. Pairing requires Phase 4G or newer. The debug APK above installs as **Display Debug** and is separate from the release app.
 
 For staging, use the [verified signed APK](android/RELEASE.md) from the release build, or pass `--viewer PATH_TO_SIGNED_APK` to the staging script with an exact copy matching [viewer.lock.json](desktop/viewer.lock.json). No key is needed to stage an existing signed APK. Run these commands from the repository root with Python 3.10+, a Windows tar.exe with Zstandard support and the Windows SDK resource compiler installed. The first staging run downloads [pinned MSYS2 components](desktop/ADB-NOTICE.md) and checks their SHA-256 hashes. Re-run staging after changing the APK or cleaning the target directory.
 
@@ -39,7 +39,7 @@ python desktop/stage.py
 Keep the generated tools folder beside the executable. A staged app needs no Python, Gradle or ADB on PATH. Use `python desktop/stage.py --profile debug` for debug builds.
 
 1. Stop the CLI first. Both hosts use loopback ports 7000 and 7001. Connect an unlocked tablet. Choose **USB help** to enable debugging and authorize the PC. Choose a tablet if several are connected. Stop the session before switching tablets.
-2. Choose **Install Viewer** or **Update Viewer**, confirm the tablet and approve any Android prompt. Then choose **Open Viewer**. Version 0.2.1 or newer offers Open directly. If you still have a pre-4F debug build of **Old Tablet Display**, follow the [one-time migration](android/RELEASE.md#one-time-migration). The desktop app never uninstalls the viewer.
+2. Choose **Install Viewer** or **Update Viewer**, confirm the tablet and approve any Android prompt. Then choose **Open Viewer**. Version 0.2.2 or newer offers Open directly. If you still have a pre-4F debug build of **Old Tablet Display**, follow the [one-time migration](android/RELEASE.md#one-time-migration). The desktop app never uninstalls the viewer.
 3. Choose **Mirror** for the primary or another active screen. **Identify** shows the numbers. Choose **Extend** for an independent desktop. Connect and authorize the tablet before starting Extend.
 4. Choose a quality profile and click **Start Display**. High uses native dimensions. Balanced and Battery saver cap the longer edge at 1440 and 1280 pixels. Custom sets both dimensions explicitly. Measured rates can fall to zero when nothing changes.
 5. Compare all eight digits on the PC and tablet within one minute. Select **Codes match** on both devices only if they agree and you initiated the connection. Otherwise choose **Reject** and stop the display. The tablet can reconnect automatically while both processes retain the session. Restart Display to switch tablets or recover after the viewer process is killed.

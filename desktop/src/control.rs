@@ -20,7 +20,7 @@ impl Viewer {
     fn for_version(version: Option<u64>) -> Self {
         match version {
             None => Self::Install,
-            Some(v) if v < 7 => Self::Update,
+            Some(v) if v < 8 => Self::Update,
             _ => Self::Open,
         }
     }
@@ -581,6 +581,7 @@ mod tests {
         assert_eq!(Viewer::for_version(Some(4)), Viewer::Update);
         assert_eq!(Viewer::for_version(Some(5)), Viewer::Update);
         assert_eq!(Viewer::for_version(Some(6)), Viewer::Update);
-        assert_eq!(Viewer::for_version(Some(7)), Viewer::Open);
+        assert_eq!(Viewer::for_version(Some(7)), Viewer::Update);
+        assert_eq!(Viewer::for_version(Some(8)), Viewer::Open);
     }
 }
