@@ -330,7 +330,7 @@ pub fn watch(session: Session, adb: Adb, mut serial: Option<String>) {
                 }) {
                     Ok(()) => Status::WaitingForViewer,
                     Err(_) => {
-                        if previous != Some(Status::SetupRequired) {
+                        if !session.stopped() && previous != Some(Status::SetupRequired) {
                             session.log("USB mapping failed. Check for another app using ports 7000 or 7001.")
                         }
                         Status::SetupRequired
