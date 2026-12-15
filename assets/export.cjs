@@ -31,7 +31,29 @@ async function ico(sizes){
   }
   return Buffer.concat(parts)
 }
+// Pre-render the soft reflections so older tablets need no runtime blur.
+async function reflections(panel){
+  const rays = panel
+    ? [[90,50,-32,240,46,.5],[500,0,0,220,16,.6],[910,164,-22,240,32,.65],[570,550,0,300,24,.6]]
+    : [[914,0,30,130,20,.95],[895,75,30,230,45,.56],[45,550,26,200,37,.62],[80,620,26,160,18,.38]]
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="${panel?550:625}">
+    <radialGradient id="light">
+      <stop stop-color="#fff"/><stop offset=".25" stop-color="#bcc5d2" stop-opacity=".66"/>
+      <stop offset="1" stop-color="#8a95a8" stop-opacity="0"/>
+    </radialGradient>
+    <rect width="100%" height="100%" fill="${panel?'#0d0e11':'black'}"/>
+    ${rays.map(([x,y,a,w,h,o])=>`<g transform="translate(${x} ${y}) rotate(${a})" fill="url(#light)">
+      <ellipse rx="${w*1.6}" ry="${h*3}" opacity="${o*.42}"/>
+      <ellipse rx="${w}" ry="${h}" opacity="${o}"/>
+    </g>`).join('')}</svg>`
+  return sharp(Buffer.from(svg)).webp({quality:94}).toBuffer()
+}
 async function main(){
+  const art=res+'drawable-nodpi/'
+  write(art+'display_screens.webp',await sharp(path.join(__dirname,'windows/screens.png'))
+    .resize(840).webp({quality:92}).toBuffer())
+  write(art+'reflections.webp',await reflections(false))
+  write(art+'panel.webp',await reflections(true))
   write(res+'drawable-nodpi/display_mark.png',await render(384))
   write(res+'drawable-nodpi/display_foreground.png',await sharp(source).resize(300,300)
     .extend({top:66,left:66,bottom:66,right:66,background:'#090909'}).png().toBuffer())
