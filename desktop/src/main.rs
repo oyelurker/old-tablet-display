@@ -1,9 +1,10 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+mod glass;
 mod labels;
 mod platform;
 use platform::{Command, Instance, Tray};
 mod view;
-use eframe::egui::{self, Color32, RichText, ViewportCommand};
+use eframe::egui::{self, ViewportCommand};
 use old_tablet_display::Status;
 use std::time::Duration;
 use tablet_display_desktop::control::Control;
@@ -73,6 +74,7 @@ impl App {
     }
     fn update(&mut self, ctx: &egui::Context) {
         let open = self.commands();
+        let page = &mut self.page;
         let c = &mut self.control;
         c.tick(ctx);
         let before = c.prefs.clone();
@@ -132,72 +134,16 @@ impl App {
         let mut identify = false;
         let active = c.active();
         let stopping = c.view.status == Status::Stopping || self.exiting;
-        egui::TopBottomPanel::bottom("session").show(ctx, |ui| {
-            ui.add_space(6.);
-            if let Some(e) = &c.save_error {
-                ui.colored_label(ui.visuals().error_fg_color, e);
-            }
-            ui.horizontal(|ui| {
-                ui.add_space(12.);
-                ui.vertical(|ui| {
-                    ui.strong(c.status().0);
-                    if !active && !c.prefs.auto_display && c.found.displays.len() == 1 {
-                        ui.label("One active display · mirrors the desktop");
-                    } else if active {
-                        if let Some(m) = c.view.display {
-                            ui.label(format!("DISPLAY{}", m.number));
-                        }
-                    }
-                });
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    ui.add_space(12.);
-                    let label = if stopping {
-                        "Stopping…"
-                    } else if active {
-                        "Stop Display"
-                    } else {
-                        "Start Display"
-                    };
-                    let button = egui::Button::new(
-                        RichText::new(label)
-                            .strong()
-                            .size(16.)
-                            .color(Color32::from_rgb(4, 25, 42)),
-                    )
-                    .min_size(egui::vec2(166., 42.))
-                    .corner_radius(21)
-                    .fill(if active {
-                        Color32::from_rgb(255, 168, 164)
-                    } else {
-                        Color32::from_rgb(106, 218, 253)
-                    });
-                    if ui
-                        .add_enabled(!stopping && (active || !c.busy()), button)
-                        .clicked()
-                    {
-                        if active { c.stop() } else { c.start() }
-                    }
-                });
-            });
-            ui.add_space(6.);
-        });
-        egui::CentralPanel::default().show(ctx, |ui| {
-            egui::ScrollArea::vertical()
-                .auto_shrink([false, false])
-                .show(ui, |ui| {
-                    egui::Frame::new().inner_margin(12).show(ui, |ui| {
-                        ui.horizontal_wrapped(|ui| {
-                            for (i, name) in
-                                ["Display", "Settings", "Diagnostics"].iter().enumerate()
-                            {
-                                ui.selectable_value(
-                                    &mut self.page,
-                                    i,
-                                    RichText::new(*name).strong(),
-                                );
-                            }
-                        });
-                        ui.add_space(4.);
+        egui::CentralPanel::default().frame(egui::Frame::NONE).show(ctx, |ui|{
+            glass::backdrop(ui);
+            let r=ui.max_rect();
+            let pad=egui::vec2(r.width()*0.060,r.height()*0.078);
+            ui.scope_builder(egui::UiBuilder::new().max_rect(r.shrink2(pad)),|ui|{
+                glass::header(ui,page);
+                ui.add_space(22.);
+                egui::ScrollArea::vertical().id_salt(*page).auto_shrink([false,false]).show(ui,|ui|{
+                    egui::Frame::new().inner_margin(10).show(ui,|ui|{
+                        if let Some(e)=&c.save_error{ui.colored_label(ui.visuals().error_fg_color,e);}
                         if let Some(request) = c.pairing() {
                             ui.group(|ui| {
                                 ui.heading(format!("Pair tablet   {:08}", request.code));
@@ -212,7 +158,7 @@ impl App {
                                 });
                             });
                         } else if active && c.view.viewer_rejected {
-                            ui.label("Viewer rejected. Stop Display, update to viewer 0.2.0 and start again.");
+                            ui.label("Viewer rejected. Stop Display, update to viewer 0.2.1 and start again.");
                         }
                         if c.pending {
                             ui.strong("A previous session left a saved display layout.");
@@ -229,13 +175,15 @@ impl App {
                         if let Some(message) = &c.display_feedback {
                             ui.label(message);
                         }
-                        match self.page {
+                        match *page {
                             1 => view::options(ui, c),
                             2 => view::diagnostics(ui, c),
-                            _ => view::dashboard(ui, c, &mut identify),
+                            _ => view::dashboard(ui, c, &mut identify,stopping),
                         }
+                        if *page!=0 && active {glass::action(ui,c,stopping);}
                     });
                 });
+            });
         });
         if identify {
             match labels::Labels::show(&c.found.displays) {
@@ -295,7 +243,8 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         let mut options = eframe::NativeOptions {
             viewport: egui::ViewportBuilder::default()
                 .with_icon(platform::icon())
-                .with_inner_size([760., 540.])
+                .with_decorations(false)
+                .with_inner_size([1080., 620.])
                 .with_min_inner_size([480., 360.]),
             ..Default::default()
         };
