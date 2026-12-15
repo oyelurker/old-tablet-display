@@ -137,7 +137,7 @@ impl App {
         egui::CentralPanel::default().frame(egui::Frame::NONE).show(ctx, |ui|{
             glass::backdrop(ui);
             let r=ui.max_rect();
-            let pad=egui::vec2(r.width()*0.060,r.height()*0.078);
+            let pad=egui::vec2(r.width()*0.042,r.height()*0.034);
             ui.scope_builder(egui::UiBuilder::new().max_rect(r.shrink2(pad)),|ui|{
                 glass::header(ui,page);
                 ui.add_space(22.);
@@ -244,7 +244,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             viewport: egui::ViewportBuilder::default()
                 .with_icon(platform::icon())
                 .with_decorations(false)
-                .with_inner_size([1080., 620.])
+                .with_inner_size([1036., 552.])
                 .with_min_inner_size([480., 360.]),
             ..Default::default()
         };
@@ -266,7 +266,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             Box::new(move |cc| {
                 view::system_font(&cc.egui_ctx);
                 view::appearance(&cc.egui_ctx, state.borrow().control.prefs.light);
-                Ok(Box::new(Window(state)))
+                Ok(Box::new(Window(state, Default::default())))
             }),
         )?;
         if !app.borrow().hidden {
@@ -277,9 +277,10 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
 }
 
 // The engine and notification icon outlive the graphics surface.
-struct Window(std::rc::Rc<std::cell::RefCell<App>>);
+struct Window(std::rc::Rc<std::cell::RefCell<App>>, platform::Outline);
 impl eframe::App for Window {
-    fn update(&mut self, ctx: &egui::Context, _: &mut eframe::Frame) {
+    fn update(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
+        self.1.sync(ctx, frame);
         self.0.borrow_mut().update(ctx);
     }
 }

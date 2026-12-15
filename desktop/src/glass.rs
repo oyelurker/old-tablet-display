@@ -39,11 +39,20 @@ pub fn backdrop(ui: &Ui) {
     ui.painter().image(
         t.id(),
         r,
-        Rect::from_min_max(Pos2::ZERO, pos2(1., 1.)),
+        // Sample only the panel interior. The real HWND supplies its outline.
+        Rect::from_min_max(pos2(0.023, 0.052), pos2(0.977, 0.932)),
         C::WHITE,
     );
     if !ui.visuals().dark_mode {
         ui.painter().rect_filled(r, 0, C::from_white_alpha(237));
+    }
+    if !ui.ctx().input(|i| i.viewport().maximized.unwrap_or(false)) {
+        ui.painter().rect_stroke(
+            r,
+            crate::platform::CORNER_RADIUS,
+            Stroke::new(1_f32, C::from_white_alpha(150)),
+            StrokeKind::Inside,
+        );
     }
 }
 

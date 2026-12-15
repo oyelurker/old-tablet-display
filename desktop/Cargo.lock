@@ -3258,6 +3258,7 @@ dependencies = [
  "eframe",
  "image",
  "old-tablet-display",
+ "raw-window-handle",
  "serde",
  "toml 0.9.12+spec-1.1.0",
  "tray-icon",
