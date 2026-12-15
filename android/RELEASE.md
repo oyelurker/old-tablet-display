@@ -1,13 +1,13 @@
-# Android viewer 0.2.0
+# Android viewer 0.2.1
 
 This release is for trusted local USB testing. The viewer requests landscape in both directions. Portrait remains experimental. Requires a Phase 4G host and [pairing](../docs/protocol.md) on both screens. Release 0.1.4 upgrades in place.
 
 | Field | Value |
 | --- | --- |
 | Package | `org.oldtabletdisplay.viewer` |
-| Version code | 6 |
+| Version code | 7 |
 | Minimum / target Android API | 21 / 36 |
-| APK SHA-256 | `b04af3b12ce18c073436c6bad3baa0446ba5df378a93294d21a01b06dd31a2c0` |
+| APK SHA-256 | `929907c2a0695027781736759c886a7261bbaf48abb941f88fda7437fccc196a` |
 | Signing certificate SHA-256 | `e4f0ba7460e19308bc12c25f391c4792a4ae8d21b68fef6a779c12913afb6b4d` |
 | Signatures | v1, v2 and v3 |
 | Shrinking | Disabled in this release |
@@ -66,9 +66,13 @@ try {
 
 Check the viewer log for two rendered configurations (640×400 then 640×480), a rejected configuration with a missing PPS and another rendered 640×400 picture. The test host keeps the original socket open during the fault and waits for an authenticated retry. A passing host assertion confirms the reconnect. Check the final rendered frame separately.
 
+## Viewer 0.2.1
+
+Phase 4I refreshes the launcher, adaptive icon, themed icon and waiting screen mark. The signing certificate and pairing protocol are unchanged. The earlier hardware measurements apply to 0.2.0.
+
 ## Viewer 0.2.0 hardware results on 15 December 2026
 
-Samsung SM-T515 running Android 11, connected by USB to Windows in Extend mode. The host rejected release 0.1.4. The signed update from code 5 to 6 succeeded without uninstalling. A copy pulled from the tablet matched the staged APK and the signer in the table.
+Samsung SM-T515 running Android 11, connected by USB to Windows in Extend mode. The host rejected release 0.1.4. The signed update from code 5 to 6 succeeded without uninstalling. The installed 0.2.0 APK matched SHA-256 `b04af3b12ce18c073436c6bad3baa0446ba5df378a93294d21a01b06dd31a2c0` and the signer in the table.
 
 - Backgrounding during pairing interrupted the exchange. A new prompt appeared on resume. After comparing the codes and confirming both ends, Home and reopen restored video and touch without another prompt.
 - The [two-hour run](../docs/verification/4g-memory.csv) used a moving test pattern at 1920×1200, 10 Mbps target and 30 fps cap. All 121 samples had one activity and four viewer workers. Viewer PSS started at 79.1 MiB, peaked at 83.7 MiB and finished at 78.0 MiB. Median PSS was 79.2 MiB. The host working set ranged from 97.6 to 109.0 MiB.

@@ -14,8 +14,8 @@ android {
         manifestPlaceholders["viewerName"] = if (preview) "Display Preview" else "Old Tablet Display"
         minSdk = 21
         targetSdk = 36
-        versionCode = 6
-        versionName = "0.2.0"
+        versionCode = 7
+        versionName = "0.2.1"
     }
     buildTypes {
         debug {

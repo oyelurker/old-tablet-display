@@ -55,6 +55,24 @@ impl Adb {
         self.list(&Session::default())
     }
 
+    /// Optional presentation metadata for an already selected, authorized device.
+    pub fn tablet_info(&self, id: &str) -> io::Result<(String, Option<(u32, u32)>)> {
+        let info = self.run(
+            &Session::default(),
+            &["-s", id, "shell", "getprop ro.product.model; wm size"],
+        )?;
+        let model = info.lines().next().unwrap_or_default().trim();
+        let name = match model {
+            "SM-T515" => "Galaxy Tab A",
+            "" => "USB tablet",
+            other => other,
+        };
+        Ok((
+            name.chars().filter(|c| !c.is_control()).take(36).collect(),
+            physical_size(&info),
+        ))
+    }
+
     pub fn viewer_version(&self, id: &str) -> io::Result<Option<u64>> {
         let session = Session::default();
         let path = self.run(

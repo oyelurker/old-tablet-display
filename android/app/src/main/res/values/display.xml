@@ -1,5 +1,5 @@
 <resources>
-    <color name="display_background">#101218</color>
+    <color name="display_background">#090909</color>
     <string name="waiting_title">Waiting for USB host…</string>
     <string name="starting_title">Starting video\u2026</string>
     <string name="retrying_title">Video disconnected. Reconnecting\u2026</string>
