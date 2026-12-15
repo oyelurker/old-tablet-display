@@ -50,6 +50,9 @@ pub fn appearance(ctx: &Context, light: bool) {
         C::from_rgb(17, 17, 18)
     };
     style.window_fill = style.panel_fill;
+    style.menu_corner_radius = CornerRadius::same(20);
+    style.window_corner_radius = CornerRadius::same(22);
+    style.widgets.noninteractive.corner_radius = CornerRadius::same(18);
     style.widgets.inactive.weak_bg_fill = if light {
         C::from_rgb(220, 228, 240)
     } else {
@@ -77,6 +80,7 @@ pub fn appearance(ctx: &Context, light: bool) {
     });
     ctx.set_visuals(style);
     ctx.style_mut(|s| {
+        s.spacing.menu_margin = Margin::same(9);
         s.spacing.interact_size = vec2(40., 30.);
         s.spacing.item_spacing = vec2(12., 10.);
         s.spacing.button_padding = vec2(12., 6.);
@@ -249,7 +253,7 @@ fn usb_setup(ui: &mut Ui, c: &mut Control) {
         if c.found.target.as_ref() != Some(&id) || c.found.viewer != Some(action) {
             c.consent = None;
         } else {
-            ui.group(|ui|{
+            glass::panel(ui).show(ui,|ui|{
                 ui.strong(format!("{} on {id}?",action.label()));
                 ui.label("Install signed viewer 0.2.1 over USB? Playback may pause. Older debug builds need a one-time manual uninstall, which deletes viewer data. This app never uninstalls it.");
                 ui.horizontal(|ui|{
@@ -306,18 +310,32 @@ fn quality(ui: &mut Ui, s: &mut Settings, size: Option<(u32, u32)>) {
             color,
         );
     }
-    Popup::menu(&response).width(rect.width()).show(|ui| {
-        for q in [
-            Quality::High,
-            Quality::Balanced,
-            Quality::BatterySaver,
-            Quality::Custom,
-        ] {
-            if ui.selectable_value(&mut s.quality, q, q.name()).clicked() {
-                ui.close();
+    let frame = Frame::popup(ui.style()).corner_radius(23).inner_margin(8);
+    Popup::menu(&response)
+        .frame(frame)
+        .gap(6.)
+        .width(rect.width())
+        .layout(Layout::top_down_justified(Align::Center))
+        .show(|ui| {
+            ui.set_width(rect.width() - frame.total_margin().sum().x);
+            ui.spacing_mut().item_spacing.y = 4.;
+            for q in [
+                Quality::High,
+                Quality::Balanced,
+                Quality::BatterySaver,
+                Quality::Custom,
+            ] {
+                let option = ui.add_sized(
+                    [ui.available_width(), 36.],
+                    Button::selectable(s.quality == q, RichText::new(q.name()).size(16.))
+                        .corner_radius(18),
+                );
+                if option.clicked() {
+                    s.quality = q;
+                    ui.close();
+                }
             }
-        }
-    });
+        });
     if let Ok(cfg) = s.config() {
         response.on_hover_text(format!(
             "{} Mbps target · {} fps maximum",

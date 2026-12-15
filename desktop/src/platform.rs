@@ -10,6 +10,29 @@ use windows::{
     core::{HSTRING, w},
 };
 
+// winit normally applies the suggested WM_DPICHANGED rectangle even for
+// non-resizable windows. Keep this HWND's launch scale while crossing screens.
+// No process-wide DPI changes: capture and touch still use physical coordinates.
+unsafe extern "system" fn fixed_frame(
+    hwnd: HWND,
+    msg: u32,
+    w: WPARAM,
+    l: LPARAM,
+    id: usize,
+    _: usize,
+) -> LRESULT {
+    use windows::Win32::UI::Shell::{DefSubclassProc, RemoveWindowSubclass};
+    match msg {
+        WM_DPICHANGED => return LRESULT(0),
+        WM_SYSCOMMAND if matches!(w.0 as u32 & 0xfff0, SC_MAXIMIZE | SC_SIZE) => return LRESULT(0),
+        WM_NCDESTROY => unsafe {
+            let _ = RemoveWindowSubclass(hwnd, Some(fixed_frame), id);
+        },
+        _ => {}
+    }
+    unsafe { DefSubclassProc(hwnd, msg, w, l) }
+}
+
 pub const CORNER_RADIUS: f32 = 16.0;
 
 #[derive(Default)]
@@ -30,6 +53,9 @@ impl Outline {
         unsafe {
             if IsIconic(hwnd).as_bool() || GetWindowRect(hwnd, &mut bounds).is_err() {
                 return;
+            }
+            if self.0.is_none() {
+                let _ = windows::Win32::UI::Shell::SetWindowSubclass(hwnd, Some(fixed_frame), 1, 0);
             }
             let w = bounds.right - bounds.left;
             let h = bounds.bottom - bounds.top;

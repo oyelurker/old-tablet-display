@@ -56,9 +56,20 @@ pub fn backdrop(ui: &Ui) {
     }
 }
 
+pub fn panel(ui: &Ui) -> Frame {
+    Frame::group(ui.style())
+        .corner_radius(22)
+        .inner_margin(Margin::symmetric(20, 16))
+        .fill(if ui.visuals().dark_mode {
+            C::from_gray(26)
+        } else {
+            C::from_gray(246)
+        })
+        .stroke(ui.visuals().window_stroke)
+}
+
 pub fn header(ui: &mut Ui, page: &mut usize) {
     let narrow = ui.available_width() < 740.;
-    let max = ui.ctx().input(|i| i.viewport().maximized.unwrap_or(false));
     ui.horizontal(|ui| {
         let t = texture(ui.ctx(), "icon", include_bytes!("../../assets/icon.png"));
         ui.image((t.id(), vec2(32., 32.)));
@@ -71,9 +82,7 @@ pub fn header(ui: &mut Ui, page: &mut usize) {
             .sense(Sense::click_and_drag()),
         );
         let drag = |r: Response| {
-            if r.double_clicked() {
-                r.ctx.send_viewport_cmd(ViewportCommand::Maximized(!max))
-            } else if r.drag_started() {
+            if r.drag_started() {
                 r.ctx.send_viewport_cmd(ViewportCommand::StartDrag)
             }
         };
@@ -87,7 +96,6 @@ pub fn header(ui: &mut Ui, page: &mut usize) {
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             for (label, cmd) in [
                 ("Close", ViewportCommand::Close),
-                ("Maximize", ViewportCommand::Maximized(!max)),
                 ("Minimize", ViewportCommand::Minimized(true)),
             ] {
                 let (r, resp) = ui.allocate_exact_size(vec2(28., 30.), Sense::click());
@@ -102,24 +110,13 @@ pub fn header(ui: &mut Ui, page: &mut usize) {
                         ui.visuals().text_color()
                     },
                 );
-                match label {
-                    "Close" => {
-                        for y in [-7., 7.] {
-                            let v = vec2(7., y);
-                            p.line_segment([center - v, center + v], pen);
-                        }
+                if label == "Close" {
+                    for y in [-7., 7.] {
+                        let v = vec2(7., y);
+                        p.line_segment([center - v, center + v], pen);
                     }
-                    "Minimize" => {
-                        p.hline(r.x_range().shrink(6.), center.y, pen);
-                    }
-                    _ => {
-                        p.rect_stroke(
-                            Rect::from_center_size(center, Vec2::splat(14.)),
-                            1,
-                            pen,
-                            StrokeKind::Inside,
-                        );
-                    }
+                } else {
+                    p.hline(r.x_range().shrink(6.), center.y, pen);
                 }
                 if resp.on_hover_text(label).clicked() {
                     ui.ctx().send_viewport_cmd(cmd)

@@ -145,7 +145,7 @@ impl App {
                     egui::Frame::new().inner_margin(10).show(ui,|ui|{
                         if let Some(e)=&c.save_error{ui.colored_label(ui.visuals().error_fg_color,e);}
                         if let Some(request) = c.pairing() {
-                            ui.group(|ui| {
+                            glass::panel(ui).show(ui,|ui| {
                                 ui.heading(format!("Pair tablet   {:08}", request.code));
                                 ui.label("Compare both screens. Approve only if all eight digits match.");
                                 ui.horizontal(|ui| {
@@ -161,6 +161,7 @@ impl App {
                             ui.label("Viewer rejected. Stop Display, update to viewer 0.2.1 and start again.");
                         }
                         if c.pending {
+                            glass::panel(ui).show(ui, |ui| {
                             ui.strong("A previous session left a saved display layout.");
                             if ui
                                 .add_enabled(
@@ -171,6 +172,7 @@ impl App {
                             {
                                 c.display_action(false)
                             }
+                            });
                         }
                         if let Some(message) = &c.display_feedback {
                             ui.label(message);
@@ -245,7 +247,8 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 .with_icon(platform::icon())
                 .with_decorations(false)
                 .with_inner_size([1036., 552.])
-                .with_min_inner_size([480., 360.]),
+                .with_resizable(false)
+                .with_maximize_button(false),
             ..Default::default()
         };
         // This control window never uploads the display stream to the UI GPU.
