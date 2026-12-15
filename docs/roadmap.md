@@ -46,7 +46,7 @@ Work down the table in order, or follow the prerequisites for independent work. 
 | [ ] | [4D · USB onboarding](#4d) | 4C | Device discovery, local ADB and viewer installation |
 | [ ] | [4E · Display setup](#4e) | 4C | Guided driver setup and safe layout restoration |
 | [x] | [4F · Android release viewer](#4f) | 4B | Lightweight signed APK and rotation validation |
-| [ ] | [4G · Session security and reliability](#4g) | 4D, 4E, 4F | Paired, tested Windows and Android beta builds |
+| [x] | [4G · Session security and reliability](#4g) | 4D, 4E, 4F | Paired, tested Windows and Android beta builds |
 | [ ] | [4H · Packaging and distribution](#4h) | 4G | Installable v1.0 release candidate and public release checklist |
 
 ### Architecture and decisions
@@ -187,9 +187,9 @@ The [v2 protocol](protocol.md) requires pairing. See the [signed viewer results]
 - [x] Review pairing and key storage against the API 21 minimum. Specify a versioned handshake using a reviewed cryptographic implementation, explicit user consent and fresh session credentials. Bind video and touch to the same authorized tablet.
 - [x] Keep listeners on loopback. Reject unrelated, stale or mismatched sessions. Explain incompatible host/viewer versions and provide an update path. Prevent silent fallback to unauthenticated control.
 - [x] Enforce the touch toggle in the host. Release a held button immediately on disable, disconnect or shutdown. Keep pairing secrets and identifying information out of exported logs.
-- [ ] Test sleep/resume, display changes, decoder failure, interrupted pairing and recovery. Update the protocol documentation alongside both implementations.
+- [x] Test sleep/resume, display changes, decoder failure, interrupted pairing and recovery. Update the protocol documentation alongside both implementations.
 
-**15 December 2026** · Pairing, interrupted pairing, reconnect, stale and unrelated clients, drag release, legacy rejection, display size changes, decoder setup failure and a two-hour stream passed. The tablet recovered on Home/resume and ADB reconnect. Secure-lock sleep/wake remains open. With the owner present, sleep the tablet mid-stream, wake and unlock it, then verify video and touch resume and Stop clears both ports.
+**15 December 2026** · Pairing, interrupted pairing, reconnect, stale and unrelated clients, drag release, legacy rejection, display size changes, decoder setup failure and a two-hour stream passed. The tablet recovered on Home/resume and ADB reconnect. Secure-lock sleep/wake passed on the SM-T515. Android rendered video again and the host reauthenticated touch without a second prompt. Stop cleared both listeners, reverse mappings and the pending layout.
 
 <a id="4h"></a>
 ### 4H · Package and distribute v1.0
