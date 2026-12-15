@@ -12,7 +12,7 @@ The host composites the DXGI hardware cursor into captured frames and defaults t
 
 ## Phase 2A · Virtual display (done)
 
-The open-source Virtual Display Driver (IddCx) provides one 1920×1200 extended desktop at 60 Hz, matching the tablet's 16:10 landscape aspect ratio. The release host captured the virtual output with DXGI and sent hardware-encoded H.264 at a 10 Mbps target over localhost. On the test machine, Windows Settings labeled it Monitor 2 and DXGI named it `DISPLAY38`. The [Windows setup steps](../README.md#set-up-a-19201200-virtual-display-on-windows) explain how to select the assigned output.
+The open-source Virtual Display Driver (IddCx) provides one 1920×1200 extended desktop at 60 Hz, matching the tablet's 16:10 landscape aspect ratio. The release host captured the virtual output with DXGI and sent hardware-encoded H.264 at a 10 Mbps target over localhost. On the test machine, Windows Settings labeled it Monitor 2 and DXGI named it `DISPLAY38`. The [Windows setup steps](development.md#set-up-a-19201200-virtual-display-on-windows) explain how to select the assigned output.
 
 ## Phase 2B · Smart monitor selection and USB touch input (done)
 
@@ -24,7 +24,7 @@ The host lists active DXGI outputs and automatically selects the first non-prima
 - **Display switching.** With `--auto-display`, the host switches Windows to Extend before selecting a capture output and returns to PC screen only on Ctrl+C. Display topology changes are opt-in. The capture and touch threads use per-monitor DPI awareness to keep their display coordinates aligned.
 - **Android reconnect.** The viewer retries after 500 ms, then 1 s, then every 2 s. It shows **Waiting for USB host...** until the decoder sends the first frame to the surface. Video connection logs report state changes, and the touch sender uses a lock and condition for its queue.
 
-Physical testing on the 1920×1200 tablet confirmed video and touch recovery after USB replug without restarting either app. The waiting message appeared during the disconnect and cleared when video resumed. Ctrl+C returned Windows to PC screen only and brought Chrome back to the physical display. The Rust tests, locked release build, and Android debug build with JDK 17 passed. See the [USB smoke test](../README.md#usb-smoke-test) for setup and verification steps.
+Physical testing on the 1920×1200 tablet confirmed video and touch recovery after USB replug without restarting either app. The waiting message appeared during the disconnect and cleared when video resumed. Ctrl+C returned Windows to PC screen only and brought Chrome back to the physical display. The Rust tests, locked release build, and Android debug build with JDK 17 passed. See the [USB smoke test](development.md#usb-smoke-test) for setup and verification steps.
 
 ## Phase 4 · Desktop app and signed Android viewer (planned)
 
@@ -99,7 +99,7 @@ Work down the table in order, or follow the prerequisites for independent work. 
 <a id="4c"></a>
 ### 4C · Ship a working Windows control window and tray
 
-**In progress.** The original 4C build used the Phase 3 setup. The [desktop preview](../README.md#windows-desktop-preview) now includes the 4D USB workflow.
+**In progress.** The original 4C build used the Phase 3 setup. The [desktop preview](development.md#windows-desktop-preview) now includes the 4D USB workflow.
 
 - [x] Build a resizable single-instance desktop app with a starting size around 760×540 logical pixels. Use the existing Phase 3 ADB and driver setup for this milestone. Keep the release GUI console-free.
 - [x] Show the selected device, connection state, display, quality, automatic display toggle and one primary Start/Stop button. Show touch and encoder status. Distinguish measured FPS and bitrate from configured limits, especially on a static desktop.

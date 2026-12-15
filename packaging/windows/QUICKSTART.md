@@ -12,7 +12,7 @@ Use a Windows x64 PC, a USB data cable and an Android tablet. The Windows candid
 
 The example screens use a generic tablet name.
 
-![Display panel with Mirror selected](guide/display.png)
+![Display panel with Extend selected](guide/display.png)
 
 ![Settings panel with hardware encoding enabled](guide/settings.png)
 
