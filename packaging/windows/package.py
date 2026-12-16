@@ -117,7 +117,7 @@ def main():
         shutil.copy(ROOT / "LICENSE", payload)
         shutil.copy(HERE / "QUICKSTART.md", payload)
         (payload / "guide").mkdir()
-        for screen in ("display.png", "settings.png"):
+        for screen in ("display.png", "settings.png", "tablet.png"):
             shutil.copy(ROOT / "docs/guide" / screen, payload / "guide")
         notices(out / "THIRD-PARTY.txt")
         shutil.copy(out / "THIRD-PARTY.txt", payload)

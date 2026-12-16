@@ -16,7 +16,7 @@ python packaging/windows/package.py --viewer PATH_TO_SIGNED_APK
 python packaging/windows/verify.py
 ```
 
-Find the files in `desktop/target/dist/1.0.0-rc.2`. Keep SHA256SUMS with the candidate. verify.py checks the exact inventory and digests against both built executables, notices, viewer and each ADB dependency. Checksums alone do not authenticate the publisher.
+Find the files in `desktop/target/dist/1.0.0-beta.1`. Keep SHA256SUMS with the candidate. verify.py checks the exact inventory and digests against both built executables, notices, viewer and each ADB dependency. Checksums alone do not authenticate the publisher.
 
 ## Installer QA
 
