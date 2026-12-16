@@ -33,9 +33,14 @@ jobs:
         run: python -B packaging/windows/test_release.py
       - name: Build viewer from source without release keys
         run: |
-          sdkmanager.bat "platforms;android-36" "build-tools;35.0.0"
-          if ($LASTEXITCODE) { exit 1 }
-          android\gradlew.bat -p android :app:assembleRelease :app:lintDebug
+          $sdk = $env:ANDROID_HOME
+          if (!(Test-Path "$sdk\platforms\android-36\android.jar") -or !(Test-Path "$sdk\build-tools\35.0.0\apksigner.bat")) {
+            $manager = Get-ChildItem "$sdk\cmdline-tools\*\bin\sdkmanager.bat" | Select-Object -First 1
+            if (!$manager) { throw 'Missing Android command-line tools on the runner' }
+            & $manager.FullName "--sdk_root=$sdk" "platforms;android-36" "build-tools;35.0.0"
+            if ($LASTEXITCODE) { exit 1 }
+          }
+          .\android\gradlew.bat -p android :app:assembleRelease :app:lintDebug
       - name: Build Windows applications
         run: |
           rustup toolchain install 1.100.1 --profile minimal --component rustfmt
@@ -53,12 +58,20 @@ jobs:
           VIEWER_URL: ${{ vars.OTD_VIEWER_URL }}
         run: |
           if ($env:VIEWER_URL -notlike 'https://*') { throw 'Configure OTD_VIEWER_URL with the signed APK location' }
+          Write-Output "::add-mask::$env:VIEWER_URL"
           $lock = Get-Content desktop/viewer.lock.json -Raw | ConvertFrom-Json
           Invoke-WebRequest -Uri $env:VIEWER_URL -OutFile viewer.apk
           if ((Get-FileHash viewer.apk).Hash -ne $lock.sha256) { throw 'Incorrect viewer hash' }
           $result = & "$env:ANDROID_HOME\build-tools\35.0.0\apksigner.bat" verify --print-certs viewer.apk
           if ($LASTEXITCODE -or $result -notcontains "Signer #1 certificate SHA-256 digest: $($lock.certificateSha256)") { throw 'Incorrect viewer signer' }
           python packaging/windows/package.py --viewer viewer.apk && python packaging/windows/verify.py
+      - name: Exercise isolated installer upgrade and removal on the fresh runner
+        run: |
+          python packaging/windows/package.py --test --previous-test --viewer viewer.apk
+          if ($LASTEXITCODE) { exit 1 }
+          python packaging/windows/package.py --test --viewer viewer.apk
+          if ($LASTEXITCODE) { exit 1 }
+          ./packaging/windows/smoke.ps1
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: windows-x64-candidate
