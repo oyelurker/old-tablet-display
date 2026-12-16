@@ -1,3 +1,5 @@
+#[cfg(test)]
+pub(crate) use worker::Media;
 pub(crate) use worker::accept;
 #[cfg(test)]
 mod tests;

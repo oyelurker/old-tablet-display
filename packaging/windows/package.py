@@ -34,16 +34,36 @@ def compiler(work):
     return nsis / "Bin/makensis.exe"
 
 
+def adb_source(work, out):
+    lock = json.loads((ROOT / "desktop/adb-source.lock.json").read_bytes())
+    if lock["package"] not in json.loads(stage.LOCK.read_bytes()):
+        raise ValueError("ADB source lock does not match the Windows package")
+    name = lock["archive"]
+    cache = TARGET / "adb-cache" / name
+    if not cache.exists():
+        part = work / name
+        urllib.request.urlretrieve("https://repo.msys2.org/mingw/sources/" + name, part)
+        stage.verify(part, lock["sha256"])
+        part.replace(cache)
+    stage.verify(cache, lock["sha256"])
+    shutil.copyfile(cache, out / name)
+
+
 def notices(output):
     packages = {}
     for crate in ("host", "desktop"):
         meta = subprocess.check_output(["cargo", "metadata", "--locked", "--format-version", "1",
                                         "--filter-platform", "x86_64-pc-windows-msvc"], cwd=ROOT / crate)
         for dep in json.loads(meta)["packages"]:
+            if dep["name"] in {"openh264", "openh264-sys2"}:
+                raise ValueError("Review codec redistribution before bundling OpenH264")
             if dep["source"]:
                 packages[dep["name"], dep["version"]] = dep
     with output.open("w", encoding="utf8") as notice:
         print((HERE / "DISTRIBUTION.md").read_text(encoding="utf8"), file=notice)
+        for path in [ROOT / "desktop/ADB-NOTICE.md", *sorted((ROOT / "desktop/adb-notices").glob("*.txt"))]:
+            print(f"\n---\n{path.name}", file=notice)
+            print(path.read_text(encoding="utf8"), file=notice)
         for (name, version), dep in sorted(packages.items()):
             folder = Path(dep["manifest_path"]).parent
             print(f"\n---\n{name} {version} | {dep['license']} | https://crates.io/crates/{name}/{version}", file=notice)
@@ -51,8 +71,6 @@ def notices(output):
                      p.name.upper().startswith(("LICENSE", "COPYING", "NOTICE", "UNLICENSE"))}
             if dep["license_file"]:
                 files.add(folder / dep["license_file"])
-            if name == "openh264-sys2":
-                files.add(folder / "upstream/LICENSE")
             if name == "epaint_default_fonts":
                 files.update((folder / "fonts").glob("*.txt"))
             if not files or name == "epaint_default_fonts":
@@ -117,7 +135,7 @@ def main():
         shutil.copy(ROOT / "LICENSE", payload)
         shutil.copy(HERE / "QUICKSTART.md", payload)
         (payload / "guide").mkdir()
-        for screen in ("display.png", "settings.png"):
+        for screen in ("display.png", "settings.png", "tablet.png"):
             shutil.copy(ROOT / "docs/guide" / screen, payload / "guide")
         notices(out / "THIRD-PARTY.txt")
         shutil.copy(out / "THIRD-PARTY.txt", payload)
@@ -127,6 +145,7 @@ def main():
         installer(work, payload, args.test, version)
         shutil.copy(work / "candidate.exe", out / (stem + "-setup.exe"))
         if not args.test:
+            adb_source(work, out)
             shutil.make_archive(str(out / (stem + "-portable")), "zip", payload)
             (payload / gui).unlink()
             shutil.copy(ROOT / "host/target/release/old-tablet-display.exe", payload)

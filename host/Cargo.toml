@@ -1,6 +1,6 @@
 [package]
 name = "old-tablet-display"
-version = "1.0.0-rc.2"
+version = "1.0.0-beta.1"
 edition = "2024"
 license = "MIT"
 
@@ -10,7 +10,6 @@ rcgen = { version = "0.14", default-features = false, features = ["ring","crypto
 ring = "0.17"
 subtle = "2.6"
 zeroize = "1.8"
-openh264 = "=0.9.10"
 socket2 = "=0.6.1"
 windows = { version = "=0.62.2", features = [
  "Win32_Devices_Display", "Win32_System_Console",

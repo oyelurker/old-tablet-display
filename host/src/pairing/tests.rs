@@ -190,6 +190,7 @@ fn viewer_decoder_recovery() -> Result<()> {
             thread::sleep(Duration::from_millis(50));
         }
     });
+    let _media = crate::engine::Media::start(&session)?;
     // No desktop capture or touch listener. Send synthetic IDRs in two sizes.
     let picture = |tx: &mut crate::transport::Sender, width, height| -> Result<()> {
         let surface = crate::frame::Surface {

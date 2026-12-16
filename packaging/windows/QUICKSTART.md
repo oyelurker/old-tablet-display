@@ -16,6 +16,8 @@ The example screens use a generic tablet name.
 
 ![Settings panel with hardware encoding enabled](guide/settings.png)
 
+![Viewer waiting for the PC on a Galaxy Tab A](guide/tablet.png)
+
 ## CLI
 
 From the extracted CLI folder run `.\tools\adb\adb.exe install -r .\tools\viewer.apk`. Open the viewer on Android and run `.\old-tablet-display.exe --mirror` or `--extend`. Confirm matching codes on Android and type the digits in the terminal. Type `stop` before closing.

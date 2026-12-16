@@ -1,9 +1,8 @@
-# Third-party distribution review • 15 December 2026
+# Old Tablet Display third-party notices
 
-Internal test candidate only. The inventory below includes Windows build dependencies. Missing upstream notices and source obligations must be resolved before publishing.
+The project code is MIT licensed. Third-party components retain their respective licenses. The inventory below also includes Rust build dependencies for Windows x64.
 
-- Cargo locks openh264 and openh264-sys2 0.9.10. The default source feature compiles OpenH264 2.7.0.2610 into the app. Its upstream license follows. This is not the Cisco-distributed module. Do not assume Cisco's patent coverage applies. Review applicable licensing obligations before distribution. https://www.openh264.org/faq.html
-- MSYS2 UCRT64 android-tools 37.0.0-2 supplies ADB. See tools/adb/NOTICE.md, adb.lock.json, licenses and adb-notices in either ZIP. The lock records package and file hashes. Google SDK platform-tools binaries are excluded. Check the actual static libusb linkage, corresponding sources and relinking materials before public redistribution.
-- Extend uses the separately downloaded VirtualDrivers controller. The Windows app checks the pinned digest and SignPath signature. No driver is bundled or removed.
-- Viewer 0.2.2 uses the existing Android release identity. For direct APK distribution verify developer identity, package ownership and applicable rollout regions before publishing. ADB development installs have a separate exemption. https://developer.android.com/developer-verification/guides/faq
-- The viewer includes Kotlin runtime components under Apache 2.0. See https://github.com/JetBrains/kotlin/blob/master/license/LICENSE.txt and the accompanying ADB Apache license text.
+- Windows provides the Media Foundation H.264 encoders. The host and desktop builds do not ship an OpenH264 implementation. The Android viewer uses the device's MediaCodec.
+- The MSYS2 UCRT64 android-tools 37.0.0-2 build includes libusb 1.0.29. The matching source archive and rebuilding instructions are described below. The USB tools directory contains the package inventory, individual hashes and additional licenses. Google SDK platform-tools binaries are excluded.
+- The Android viewer includes the Kotlin standard library from JetBrains under Apache 2.0. The Apache license text follows in the Android notices. See https://github.com/JetBrains/kotlin/blob/master/license/LICENSE.txt
+- Extend uses a separately downloaded Virtual Driver Control installer from https://github.com/VirtualDrivers/Virtual-Display-Driver/releases. The app checks its pinned digest and signature before opening setup. Neither the controller nor its driver is included in these packages.

@@ -60,7 +60,7 @@ The Android viewer’s median memory use was **79.2 MiB** (PSS) during the [two-
 > [!IMPORTANT]
 > **The beta is in local testing.** The Windows candidate is unsigned and a public installer is pending [release checks](docs/roadmap.md#4h). Check [GitHub Releases](https://github.com/oyelurker/old-tablet-display/releases) for published builds. You can [build from source](#build) today.
 
-You’ll need a **Windows x64 PC**, an **Android tablet** and a **USB data cable**. A charging-only cable won’t work. The viewer targets Android 5.0 and newer. So far we’ve tested on Android 11.
+You’ll need a **Windows x64 PC with Media Foundation**, an **Android tablet** and a **USB data cable**. A charging-only cable won’t work. Windows N editions may need the Media Feature Pack. The viewer targets Android 5.0 and newer. So far we’ve tested on Android 11.
 
 ### What do I need to download?
 
