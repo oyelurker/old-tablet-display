@@ -10,14 +10,14 @@
 </p>
 
 <p align="center">
-  <a href="#try-the-beta"><img alt="Beta · local testing" src="https://img.shields.io/badge/Beta-local_testing-f58220?style=flat-square"></a>
+  <a href="#try-the-beta"><img alt="Public beta 1" src="https://img.shields.io/badge/Beta-1.0.0--beta.1-f58220?style=flat-square"></a>
   <img alt="Windows x64" src="https://img.shields.io/badge/Windows-x64-1976d2?style=flat-square">
   <a href="#tested-devices"><img alt="Tested on Android 11" src="https://img.shields.io/badge/Android_11-tested-26834a?style=flat-square"></a>
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/License-MIT-565961?style=flat-square"></a>
 </p>
 
 <p align="center">
-  <a href="#try-the-beta"><b>Try the beta</b></a> ·
+  <a href="#try-the-beta"><b>Download the beta</b></a> ·
   <a href="#quick-start">Quick start</a> ·
   <a href="#tested-devices">Tested devices</a> ·
   <a href="#share-a-tablet-test">Share a tablet test</a>
@@ -57,8 +57,10 @@ The Android viewer’s median memory use was **79.2 MiB** (PSS) during the [two-
 
 ## Try the beta
 
+**[Download the Windows x64 installer](https://github.com/oyelurker/old-tablet-display/releases/download/v1.0.0-beta.1/old-tablet-display-1.0.0-beta.1-setup.exe)** · [Portable ZIP](https://github.com/oyelurker/old-tablet-display/releases/download/v1.0.0-beta.1/old-tablet-display-1.0.0-beta.1-portable.zip) · [Release notes and checksums](https://github.com/oyelurker/old-tablet-display/releases/tag/v1.0.0-beta.1)
+
 > [!IMPORTANT]
-> **The beta is in local testing.** The Windows candidate is unsigned and a public installer is pending [release checks](docs/roadmap.md#4h). Check [GitHub Releases](https://github.com/oyelurker/old-tablet-display/releases) for published builds. You can [build from source](#build) today.
+> **1.0.0-beta.1 is a prerelease.** The Windows files are unsigned. Windows may show an unknown publisher warning. Use the official release links above and compare your download’s SHA-256 with the release checksums. The bundled Android viewer is signed.
 
 You’ll need a **Windows x64 PC with Media Foundation**, an **Android tablet** and a **USB data cable**. A charging-only cable won’t work. Windows N editions may need the Media Feature Pack. The viewer targets Android 5.0 and newer. So far we’ve tested on Android 11.
 
@@ -71,7 +73,7 @@ Start with **one Windows package**. Choose the installer or the portable ZIP. Bo
 
 ## Quick start
 
-If you have a trusted Windows test package, verify it against the supplied checksums, then install it or extract the entire portable ZIP. Keep the `tools` folder beside the Windows app.
+After checking your download, run the installer or extract the entire portable ZIP. Keep the `tools` folder beside the Windows app.
 
 1. **Connect the tablet.** Unlock it, enable **USB debugging** in Android Developer options and connect the cable. Authorize only a PC you trust.
 2. **Install the viewer from Windows.** Select your tablet, click **Install Viewer** or **Update Viewer**, approve any Android prompt, then click **Open Viewer**. The tablet doesn’t need to download the APK from GitHub.
