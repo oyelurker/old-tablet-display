@@ -31,6 +31,17 @@ jobs:
           if ($LASTEXITCODE -or $env:GITHUB_REF_NAME -cne "v$version") { throw 'Version tag does not match desktop manifest' }
       - name: Exercise release verification
         run: python -B packaging/windows/test_release.py
+      - name: Fetch and verify the signed viewer before compiling
+        env:
+          VIEWER_URL: ${{ vars.OTD_VIEWER_URL }}
+        run: |
+          if ($env:VIEWER_URL -notlike 'https://*') { throw 'Configure OTD_VIEWER_URL with the signed APK location' }
+          Write-Output "::add-mask::$env:VIEWER_URL"
+          $lock = Get-Content desktop/viewer.lock.json -Raw | ConvertFrom-Json
+          Invoke-WebRequest -Uri $env:VIEWER_URL -OutFile viewer.apk
+          if ((Get-FileHash viewer.apk).Hash -ne $lock.sha256) { throw 'Incorrect viewer hash' }
+          $result = & "$env:ANDROID_HOME\build-tools\35.0.0\apksigner.bat" verify --print-certs viewer.apk
+          if ($LASTEXITCODE -or $result -notcontains "Signer #1 certificate SHA-256 digest: $($lock.certificateSha256)") { throw 'Incorrect viewer signer' }
       - name: Build viewer from source without release keys
         run: |
           $sdk = $env:ANDROID_HOME
@@ -53,17 +64,8 @@ jobs:
             if ($LASTEXITCODE) { exit 1 }
           }
           ./packaging/windows/build.ps1
-      - name: Verify externally signed, locked viewer and package
-        env:
-          VIEWER_URL: ${{ vars.OTD_VIEWER_URL }}
+      - name: Package and verify release files
         run: |
-          if ($env:VIEWER_URL -notlike 'https://*') { throw 'Configure OTD_VIEWER_URL with the signed APK location' }
-          Write-Output "::add-mask::$env:VIEWER_URL"
-          $lock = Get-Content desktop/viewer.lock.json -Raw | ConvertFrom-Json
-          Invoke-WebRequest -Uri $env:VIEWER_URL -OutFile viewer.apk
-          if ((Get-FileHash viewer.apk).Hash -ne $lock.sha256) { throw 'Incorrect viewer hash' }
-          $result = & "$env:ANDROID_HOME\build-tools\35.0.0\apksigner.bat" verify --print-certs viewer.apk
-          if ($LASTEXITCODE -or $result -notcontains "Signer #1 certificate SHA-256 digest: $($lock.certificateSha256)") { throw 'Incorrect viewer signer' }
           python packaging/windows/package.py --viewer viewer.apk && python packaging/windows/verify.py
       - name: Exercise isolated installer upgrade and removal on the fresh runner
         run: |
