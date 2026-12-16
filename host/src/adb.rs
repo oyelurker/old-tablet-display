@@ -344,7 +344,17 @@ pub fn watch(session: Session, adb: Adb, mut serial: Option<String>) {
                     state
                 }
                 Ok(()) => match reconcile(&mut owned, false, |args| {
-                    reverse(&session, serial.as_deref().unwrap(), args)
+                    let id = serial.as_deref().unwrap();
+                    if args.first() == Some(&"--no-rebind") {
+                        if session.stopped() {
+                            return Err(io::ErrorKind::Interrupted.into());
+                        }
+                        // ADB can create the mapping before its process exits. Let that
+                        // bounded command finish so Stop knows which ports we own.
+                        reverse(&Session::default(), id, args)
+                    } else {
+                        reverse(&session, id, args)
+                    }
                 }) {
                     Ok(()) => Status::WaitingForViewer,
                     Err(_) => {
@@ -427,6 +437,24 @@ mod tests {
         .unwrap();
         assert_eq!(owned, [false, false]);
     }
+    #[test]
+    fn stop_between_port_creations_cleans_up_first_mapping() {
+        let mut owned = [false; 2];
+        let result = reconcile(&mut owned, false, |args| match args {
+            ["--list"] | ["--no-rebind", "tcp:7000", "tcp:7000"] => Ok(String::new()),
+            _ => Err(io::ErrorKind::Interrupted.into()),
+        });
+        assert_eq!(result.unwrap_err().kind(), io::ErrorKind::Interrupted);
+        assert_eq!(owned, [true, false]);
+        reconcile(&mut owned, true, |args| match args {
+            ["--list"] => Ok("Usb tcp:7000 tcp:7000".into()),
+            ["--remove", "tcp:7000"] => Ok(String::new()),
+            _ => panic!("unexpected cleanup {args:?}"),
+        })
+        .unwrap();
+        assert_eq!(owned, [false, false]);
+    }
+
     #[test]
     fn package_version_and_conflict() {
         assert_eq!(parse_version("  versionCode=12 minSdk=21").unwrap(), 12);
