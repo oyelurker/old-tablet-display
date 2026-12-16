@@ -82,7 +82,7 @@ Compare the eight digits in the host terminal with the tablet. If they agree, ta
 
 Move a window on the selected display. Confirm the image follows, fills the available area with preserved aspect ratio, and resumes after leaving and reopening the app. The host logs the display and encoder. Use `adb logcat -s TabletDisplay` to inspect viewer errors.
 
-The host lists active DXGI outputs with the primary first, then other outputs by numeric device suffix. Mirror defaults to the primary. `--monitor N` first checks the one-based list index, then the Windows device suffix. For a list of `[1] DISPLAY1` and `[2] DISPLAY38`, both `--monitor 2` and `--monitor 38` select the extended screen. Use `--software` to exercise OpenH264.
+The host lists active DXGI outputs with the primary first, then other outputs by numeric device suffix. Mirror defaults to the primary. `--monitor N` first checks the one-based list index, then the Windows device suffix. For a list of `[1] DISPLAY1` and `[2] DISPLAY38`, both `--monitor 2` and `--monitor 38` select the extended screen. Use `--software` to exercise the Windows software H.264 encoder.
 
 Check that both reverse mappings appear. Tap targets near each corner of the video, drag a window by its title bar, and release. Check that touches in any letterbox margins have no effect and that a second finger does not take over a drag.
 
@@ -114,7 +114,7 @@ The Windows host defaults to the monitor's native resolution at up to 30 fps and
 
 Set just one dimension to preserve the monitor's aspect ratio. Setting both stretches the image to the requested size. Dimensions round down to even pixels. Bitrate is in whole Mbps.
 
-The host composites the DXGI hardware pointer onto the BGRA image before rotation, scaling and I420 conversion. Pointer moves trigger updates even on a static desktop. Media Foundation takes NV12 and OpenH264 provides software fallback. Use a release build for latency measurements.
+The host composites the DXGI hardware pointer onto the BGRA image before rotation, scaling and I420 conversion. Pointer moves trigger updates even on a static desktop. Both the hardware and software paths use Windows Media Foundation with NV12 input. Use a release build for latency measurements.
 
 The viewer feeds complete access units to MediaCodec and drains output directly to a SurfaceView. Android 11+ devices with decoder low-latency support enable it. Actual latency depends on capture, encoding, USB transport and the device decoder.
 

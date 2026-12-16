@@ -33,6 +33,8 @@ mod tests {
     };
     #[test]
     fn software_loopback() -> Result<()> {
+        let session = Session::default();
+        let _media = engine::Media::start(&session)?;
         let listener = TcpListener::bind("127.0.0.1:0")?;
         let mut client = TcpStream::connect(listener.local_addr()?)?;
         client.set_read_timeout(Some(Duration::from_secs(2)))?;

@@ -7,13 +7,23 @@ use std::{
 };
 use windows::Win32::{Media::MediaFoundation::*, System::Com::*};
 
-struct Media<'a>(&'a Session, bool);
+pub(crate) struct Media<'a>(&'a Session);
+impl<'a> Media<'a> {
+    pub(crate) fn start(session: &'a Session) -> Result<Self> {
+        unsafe {
+            CoInitializeEx(None, COINIT_MULTITHREADED).ok()?;
+            if let Err(error) = MFStartup(MF_VERSION, MFSTARTUP_FULL) {
+                CoUninitialize();
+                return Err(format!("Windows Media Foundation unavailable: {error}").into());
+            }
+        }
+        Ok(Self(session))
+    }
+}
 impl Drop for Media<'_> {
     fn drop(&mut self) {
         unsafe {
-            if self.1
-                && let Err(e) = MFShutdown()
-            {
+            if let Err(e) = MFShutdown() {
                 self.0.failure(format!("MFShutdown failed: {e}"));
             }
             CoUninitialize();
@@ -78,14 +88,7 @@ pub(super) fn run(
     }
     capture::discover(options.monitor, options.display_number, session)
         .map_err(|e| format!("Cannot select a display: {e}"))?;
-    let media = unsafe {
-        CoInitializeEx(None, COINIT_MULTITHREADED).ok()?;
-        Media(session, MFStartup(MF_VERSION, MFSTARTUP_FULL).is_ok())
-    };
-    if !media.1 {
-        options.software = true;
-        session.log("Media Foundation unavailable");
-    }
+    let _media = Media::start(session)?;
     let mut workers = Workers {
         session,
         handles: Vec::new(),
@@ -211,7 +214,7 @@ fn stream(
     let (mut frames, mut bytes, mut total) = (0u64, 0u64, 0u64);
     while !session.stopped() {
         let start = Instant::now();
-        // OpenH264 may skip a picture for rate control. Prefer a newer capture,
+        // An encoder may skip a picture for rate control. Prefer a newer capture,
         // otherwise retry the converted frame so the final pointer move arrives.
         if source.grab(&mut pixels, if retry { 0 } else { 100 })? {
             frame.convert(&pixels);

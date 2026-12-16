@@ -6,25 +6,30 @@ use std::{
 use windows::{
     Win32::{
         Media::MediaFoundation::*,
-        System::{Com::CoTaskMemFree, Variant::VARIANT},
+        System::{
+            Com::{CLSCTX_INPROC_SERVER, CoCreateInstance, CoTaskMemFree},
+            Variant::VARIANT,
+        },
     },
     core::Interface,
 };
 
-pub struct Hardware {
+pub struct Transform {
     session: crate::Session,
     transform: IMFTransform,
-    activation: IMFActivate,
-    events: IMFMediaEventGenerator,
+    activation: Option<IMFActivate>,
+    events: Option<IMFMediaEventGenerator>,
     input_ready: bool,
     index: i64,
     fps: i64,
 }
 
-impl Drop for Hardware {
+impl Drop for Transform {
     fn drop(&mut self) {
         unsafe {
-            if let Err(e) = self.activation.ShutdownObject() {
+            if let Some(activation) = &self.activation
+                && let Err(e) = activation.ShutdownObject()
+            {
                 self.session
                     .failure(format!("Encoder shutdown failed: {e}"));
             }
@@ -32,7 +37,7 @@ impl Drop for Hardware {
     }
 }
 
-impl Hardware {
+impl Transform {
     pub fn open(f: &Frame, rate: super::Rate, session: &crate::Session) -> Result<Self> {
         unsafe {
             let mut ptr = std::ptr::null_mut();
@@ -58,7 +63,12 @@ impl Hardware {
                 .collect();
             CoTaskMemFree(Some(ptr.cast()));
             for activation in candidates {
-                match Self::configure(&activation, f, rate, session) {
+                match activation
+                    .ActivateObject::<IMFTransform>()
+                    .map_err(Into::into)
+                    .and_then(|transform| {
+                        Self::configure(transform, Some(activation.clone()), f, rate, session)
+                    }) {
                     Ok(hw) => {
                         session.encoder("Media Foundation hardware");
                         return Ok(hw);
@@ -74,17 +84,30 @@ impl Hardware {
             Err("no compatible encoder".into())
         }
     }
+    pub fn software(f: &Frame, rate: super::Rate, session: &crate::Session) -> Result<Self> {
+        let transform =
+            unsafe { CoCreateInstance(&CLSID_MSH264EncoderMFT, None, CLSCTX_INPROC_SERVER)? };
+        Self::configure(transform, None, f, rate, session)
+    }
+
     fn configure(
-        activation: &IMFActivate,
+        transform: IMFTransform,
+        activation: Option<IMFActivate>,
         f: &Frame,
         rate: super::Rate,
         session: &crate::Session,
     ) -> Result<Self> {
         unsafe {
-            let transform: IMFTransform = activation.ActivateObject()?;
-            transform
-                .GetAttributes()?
-                .SetUINT32(&MF_TRANSFORM_ASYNC_UNLOCK, 1)?;
+            // Hardware transforms are asynchronous. The Windows software MFT
+            // accepts synchronous ProcessInput/ProcessOutput calls.
+            let events = if activation.is_some() {
+                transform
+                    .GetAttributes()?
+                    .SetUINT32(&MF_TRANSFORM_ASYNC_UNLOCK, 1)?;
+                Some(transform.cast()?)
+            } else {
+                None
+            };
             let codec: ICodecAPI = transform.cast()?;
             codec.SetValue(&CODECAPI_AVLowLatencyMode, &VARIANT::from(true))?;
             // Baseline also forbids B slices on devices without a B-count control.
@@ -108,13 +131,12 @@ impl Hardware {
             )?;
             transform.SetOutputType(0, &output, 0)?;
             transform.SetInputType(0, &video(MFVideoFormat_NV12)?, 0)?;
-            let events = transform.cast()?;
             transform.ProcessMessage(MFT_MESSAGE_NOTIFY_BEGIN_STREAMING, 0)?;
             transform.ProcessMessage(MFT_MESSAGE_NOTIFY_START_OF_STREAM, 0)?;
             Ok(Self {
                 session: session.clone(),
                 transform,
-                activation: activation.clone(),
+                activation,
                 events,
                 input_ready: false,
                 index: 0,
@@ -123,6 +145,9 @@ impl Hardware {
         }
     }
     fn wait(&mut self, need_input: bool) -> Result<()> {
+        let Some(events) = &self.events else {
+            return Ok(());
+        };
         let deadline = Instant::now() + Duration::from_millis(500);
         unsafe {
             while Instant::now() < deadline {
@@ -130,7 +155,7 @@ impl Hardware {
                     self.input_ready = false;
                     return Ok(());
                 }
-                match self.events.GetEvent(MF_EVENT_FLAG_NO_WAIT) {
+                match events.GetEvent(MF_EVENT_FLAG_NO_WAIT) {
                     Ok(event) => {
                         event.GetStatus()?.ok()?;
                         let kind = event.GetType()? as i32;
