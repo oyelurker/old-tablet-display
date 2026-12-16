@@ -17,7 +17,26 @@ function Invoke-TestSetup($file) {
 }
 $sentinel = Join-Path $folder 'unrelated-test.txt'
 foreach ($version in $PreviousVersion,'1.0.0-beta.1') {
-    Invoke-TestSetup "$fixtures\$version\old-tablet-display-$version-setup.exe"
+    $setup = "$fixtures\$version\old-tablet-display-$version-setup.exe"
+    if ($version -ne $PreviousVersion) {
+        # Simulate the running-app event. Silent setup must default to Cancel.
+        $created = $false
+        $open = [Threading.EventWaitHandle]::new($false, [Threading.EventResetMode]::AutoReset,
+            'Local\OldTabletDisplay.Open.v1', [ref]$created)
+        try {
+            if (!$created) { throw 'Close Old Tablet Display before this test.' }
+            $oldHash = (Get-FileHash "$folder\tablet-display-desktop.exe").Hash
+            $cancel = Start-Process -FilePath $setup -WindowStyle Hidden -ArgumentList '/S' -Wait -PassThru
+            if (!$cancel.ExitCode -or (Get-ItemProperty -LiteralPath $key).DisplayVersion -ne $PreviousVersion -or
+                (Get-FileHash "$folder\tablet-display-desktop.exe").Hash -ne $oldHash) {
+                throw 'Silent upgrade changed the running installation'
+            }
+            Write-Output 'Silent upgrade cancelled while app event was present'
+        } finally {
+            $open.Dispose()
+        }
+    }
+    Invoke-TestSetup $setup
     if ((Get-ItemProperty -LiteralPath $key).DisplayVersion -ne $version) { throw 'Wrong version' }
     foreach ($file in @("$folder\tools\adb\adb.exe","$folder\tools\viewer.apk","$folder\tablet-display-desktop.exe","$folder\THIRD-PARTY.txt") + $links) {
         if (!(Test-Path -LiteralPath $file)) { throw "Missing $file" }
