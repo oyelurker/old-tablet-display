@@ -26,6 +26,8 @@ python packaging/windows/package.py --test
 ./packaging/windows/smoke.ps1
 ```
 
+With the archived isolated rc.1 fixture available, run `./packaging/windows/smoke.ps1 -PreviousVersion 1.0.0-rc.1` to upgrade an actual older payload. The check compares the upgraded desktop executable and viewer with the current build and viewer lock.
+
 Run without another session or recovery marker. Both test installers use an isolated identity under LOCALAPPDATA/Programs, HKCU and the current user's shortcuts. The first fixture uses the same payload under an older version label. This validates replacement and preservation of unrelated files. It does not represent a prior shipped version. The normal installer asks before requesting graceful Exit via a per-session Windows event. It refuses to proceed if the app remains open, a layout is pending or a bundled file cannot be opened for writing. It does not kill ADB servers. File removal uses a generated allowlist. Revisit obsolete files explicitly when changing the payload across releases.
 
 Before publishing, use a clean x64 Windows account and a first-time tester. Follow [Quick start](QUICKSTART.md) with no development tools on PATH. Test offline Mirror, install the driver separately, then repeat offline in Extend. Disconnect USB and reconnect, toggle touch during a drag, exit from the tray and verify original monitors and USB mappings. Test upgrading an active prior candidate with approval and cancellation. Test uninstall with settings preserved and removed. Check unrelated ADB installations and shared drivers. Record Windows build, tablet model, OS versions, result and outstanding issues.

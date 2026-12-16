@@ -23,6 +23,14 @@ def digest(data):
 
 
 def check():
+    host = tomllib.loads((ROOT / "host/Cargo.toml").read_text())["package"]["version"]
+    require(host == version, "Host and desktop versions differ")
+    notes = (assets / "RELEASE.md").read_text(encoding="utf8")
+    require(notes == (ROOT / "packaging/windows/RELEASE.md").read_text(encoding="utf8"),
+            "Release notes differ from source")
+    require(notes.startswith(f"# Old Tablet Display {version}\n"), "Stale release version")
+    require(f"Viewer {lock['versionName']} " in notes and lock["certificateSha256"] in notes,
+            "Release notes do not match viewer identity")
     names = {apk, "viewer.lock.json", "THIRD-PARTY.txt", "RELEASE.md",
              stem + "-setup.exe", stem + "-cli.zip", stem + "-portable.zip"}
     require({p.name for p in assets.iterdir()} == names | {"SHA256SUMS"}, "Unexpected assets")

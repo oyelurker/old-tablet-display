@@ -215,6 +215,20 @@ The [Display](guide/display.png) and [Settings](guide/settings.png) captures use
 
 Version 1.0.0-rc.2 includes viewer 0.2.1. Desktop checks cover mode selection, session locking and keyboard activation. Repeat the physical tablet, pairing and display recovery checks on this build before release. The 4H distribution gates still apply.
 
+### 4J · Beta documentation
+
+Merged the new README, device report template and [developer guide](development.md).
+
+### 4K · First public beta preparation
+
+**16 December 2026 · 1.0.0-beta.1 · local candidate only.** Both Windows archives contain the signed 0.2.2 viewer. The Windows executables are unsigned. See [test evidence and release blockers](verification/4k-beta.md). The earlier rc.2 archives still contain viewer 0.2.1 and should stay archived.
+
+- [x] Build and verify both Windows packages, the CLI, the signed viewer, checksums and notices.
+- [x] Exercise Mirror, Extend, touch, reconnect and early Stop on the SM-T515 with the packaged CLI.
+- [x] Upgrade the isolated rc.1 installation, check installed hashes and uninstall.
+- [ ] Complete clean-PC and active upgrade checks with the final Windows GUI.
+- [ ] Resolve the distribution review and Windows signing decision, verify hosted CI and approve publication.
+
 <a id="performance"></a>
 ### Performance and release checks
 
