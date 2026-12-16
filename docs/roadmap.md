@@ -227,7 +227,8 @@ Merged the new README, device report template and [developer guide](development.
 - [x] Exercise Mirror, Extend, touch, reconnect and early Stop on the SM-T515 with the packaged CLI.
 - [x] Upgrade the isolated rc.1 installation, check installed hashes and uninstall.
 - [ ] Complete clean-PC and active upgrade checks with the final Windows GUI.
-- [ ] Resolve the distribution review and Windows signing decision, verify hosted CI and approve publication.
+- [x] Use Windows encoders for both paths, include ADB source and relinking materials, and disclose unsigned Windows status.
+- [ ] Validate the Android distribution route, check the final source delivery, verify hosted CI and approve publication.
 
 <a id="performance"></a>
 ### Performance and release checks
