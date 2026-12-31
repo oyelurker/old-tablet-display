@@ -435,6 +435,7 @@ impl Layout {
 }
 
 pub(crate) struct Extended {
+    pub(crate) tablet_size: Option<(u32, u32)>,
     session: Session,
     _lock: std::fs::File,
     original: Layout,
@@ -459,6 +460,7 @@ impl Extended {
         let path = available.virtual_path(&id)?;
         let key = target(&path);
         let mut guard = Self {
+            tablet_size: size,
             session: session.clone(),
             _lock: lock,
             original,

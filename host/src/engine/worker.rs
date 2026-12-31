@@ -132,7 +132,8 @@ pub(super) fn run(
         if let Some(display) = &extended {
             options.display_number = Some(display.output()?);
         }
-        if let Err(e) = stream(session, socket, lease, &options, &target) {
+        let tablet_size = extended.as_ref().and_then(|display| display.tablet_size);
+        if let Err(e) = stream(session, socket, lease, &options, &target, tablet_size) {
             session.log(format!("Session ended: {e}"));
         }
         session.disconnected();
@@ -177,6 +178,7 @@ fn stream(
     lease: crate::pairing::Lease,
     options: &Config,
     target: &touch::Target,
+    tablet_size: Option<(u32, u32)>,
 ) -> Result<()> {
     socket
         .sock
@@ -188,12 +190,7 @@ fn stream(
         options.display_number,
         session,
     )?)?;
-    let (width, height) = if let Some(limit) = options.max_long_edge {
-        let (w, h) = source.surface.dimensions();
-        capped_size(w, h, limit)
-    } else {
-        (options.width, options.height)
-    };
+    let (width, height) = stream_size(options, source.surface.dimensions(), tablet_size);
     let mut frame = frame::Frame::new(&source.surface, width, height)?;
     session.update(|s| s.view.output_size = Some((frame.width, frame.height)));
     let rate = options.rate;
@@ -264,10 +261,47 @@ fn stream(
     Ok(())
 }
 
+fn stream_size(
+    options: &Config,
+    (w, h): (usize, usize),
+    tablet_size: Option<(u32, u32)>,
+) -> (Option<usize>, Option<usize>) {
+    if options.width.is_some() || options.height.is_some() {
+        return (options.width, options.height);
+    }
+    let limit = options.max_long_edge.unwrap_or(w.max(h)).min(w.max(h));
+    // Some virtual drivers expose only 16:9 modes. Map the whole desktop to
+    // the panel in that case; touch already uses normalized surface coordinates.
+    if let Some((tw, th)) = tablet_size {
+        return capped_size(tw as usize, th as usize, limit);
+    }
+    capped_size(w, h, limit)
+}
+
 fn capped_size(w: usize, h: usize, limit: usize) -> (Option<usize>, Option<usize>) {
     let edge = w.max(h);
     let scale = |n: usize| ((n * limit.min(edge) / edge) & !1).max(2);
     (Some(scale(w)), Some(scale(h)))
+}
+
+#[test]
+fn extend_fills_the_panel_with_a_widescreen_driver() {
+    let mut options = Config::default();
+    let source = (1920, 1080);
+    let tablet = Some((1920, 1200));
+    assert_eq!(
+        stream_size(&options, source, tablet),
+        (Some(1920), Some(1200))
+    );
+    options.max_long_edge = Some(1440);
+    assert_eq!(
+        stream_size(&options, source, tablet),
+        (Some(1440), Some(900))
+    );
+    assert_eq!(stream_size(&options, source, None), (Some(1440), Some(810)));
+    options.max_long_edge = None;
+    options.width = Some(1280);
+    assert_eq!(stream_size(&options, source, tablet), (Some(1280), None));
 }
 
 #[test]
