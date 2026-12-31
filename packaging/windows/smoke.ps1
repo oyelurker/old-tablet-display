@@ -16,7 +16,7 @@ function Invoke-TestSetup($file) {
     if ($process.ExitCode) { throw "Setup returned $($process.ExitCode)" }
 }
 $sentinel = Join-Path $folder 'unrelated-test.txt'
-foreach ($version in $PreviousVersion,'1.0.0-beta.1') {
+foreach ($version in $PreviousVersion,'1.0.0-beta.2') {
     $setup = "$fixtures\$version\old-tablet-display-$version-setup.exe"
     if ($version -ne $PreviousVersion) {
         # Simulate the running-app event. Silent setup must default to Cancel.

@@ -2384,7 +2384,7 @@ dependencies = [
 
 [[package]]
 name = "old-tablet-display"
-version = "1.0.0-beta.1"
+version = "1.0.0-beta.2"
 dependencies = [
  "rcgen",
  "ring",
@@ -3222,7 +3222,7 @@ dependencies = [
 
 [[package]]
 name = "tablet-display-desktop"
-version = "1.0.0-beta.1"
+version = "1.0.0-beta.2"
 dependencies = [
  "eframe",
  "image",

@@ -19,7 +19,7 @@ python packaging/windows/verify.py
 
 Use the release script for the last build before packaging. It remaps local profile, checkout and Cargo source paths in both executables. A normal Cargo rebuild may put local paths back.
 
-Find the files in `desktop/target/dist/1.0.0-beta.1`. Keep SHA256SUMS with the candidate. Publish the pinned MSYS2 source archive from this directory alongside every binary release. It provides the ADB and libusb sources and build scripts described in [the USB notices](../../desktop/ADB-NOTICE.md). verify.py checks the exact inventory and digests against both built executables, notices, viewer and each ADB dependency. Checksums alone do not authenticate the publisher.
+Find the files in `desktop/target/dist/1.0.0-beta.2`. Keep SHA256SUMS with the candidate. Publish the pinned MSYS2 source archive from this directory alongside every binary release. It provides the ADB and libusb sources and build scripts described in [the USB notices](../../desktop/ADB-NOTICE.md). verify.py checks the exact inventory and digests against both built executables, notices, viewer and each ADB dependency. Checksums alone do not authenticate the publisher.
 
 ## Installer QA
 
