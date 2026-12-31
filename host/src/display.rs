@@ -67,6 +67,19 @@ fn matches_device(path: &str, id: &str) -> bool {
     path.get(..prefix.len())
         .is_some_and(|s| s.eq_ignore_ascii_case(&prefix))
 }
+fn monitor_path(p: &Path) -> Result<String> {
+    let mut info = DISPLAYCONFIG_TARGET_DEVICE_NAME {
+        header: header::<DISPLAYCONFIG_TARGET_DEVICE_NAME>(
+            DISPLAYCONFIG_DEVICE_INFO_GET_TARGET_NAME,
+            target(p),
+        ),
+        ..Default::default()
+    };
+    check(unsafe { DisplayConfigGetDeviceInfo(&mut info.header) })?;
+    Ok(String::from_utf16_lossy(&info.monitorDevicePath)
+        .trim_end_matches('\0')
+        .to_owned())
+}
 fn gdi(p: &Path) -> Result<DISPLAYCONFIG_SOURCE_DEVICE_NAME> {
     let mut info = DISPLAYCONFIG_SOURCE_DEVICE_NAME {
         header: header::<DISPLAYCONFIG_SOURCE_DEVICE_NAME>(
@@ -135,6 +148,13 @@ impl Layout {
     fn find(&self, key: Key) -> Option<&Path> {
         self.paths.iter().find(|p| target(p) == key)
     }
+    fn cloned(&self, key: Key) -> bool {
+        self.find(key).is_some_and(|p| {
+            self.paths
+                .iter()
+                .any(|q| target(q) != key && source(q) == source(p))
+        })
+    }
     fn preserves(&self, old: &Self, except: Option<Key>) -> bool {
         old.paths
             .iter()
@@ -197,11 +217,16 @@ impl Layout {
     }
     fn virtual_path(&self, id: &str) -> Result<Path> {
         let mut selected = None;
+        let monitors = driver::monitor_ids(id)?;
         for p in &self.paths {
-            if !p.targetInfo.targetAvailable.as_bool()
-                || !matches_device(&adapter(p.targetInfo.adapterId)?, id)
-            {
+            if !p.targetInfo.targetAvailable.as_bool() {
                 continue;
+            }
+            if !matches_device(&adapter(p.targetInfo.adapterId)?, id) {
+                let path = monitor_path(p)?;
+                if !monitors.iter().any(|child| matches_device(&path, child)) {
+                    continue;
+                }
             }
             if let Some(old) = selected {
                 if target(&old) != target(p) {
@@ -430,7 +455,8 @@ impl Extended {
         let lock = snapshot::lock()?;
         let original = Layout::active()?;
         original.check_snapshot()?;
-        let path = query(QDC_ALL_PATHS)?.virtual_path(&id)?;
+        let available = query(QDC_ALL_PATHS)?;
+        let path = available.virtual_path(&id)?;
         let key = target(&path);
         let mut guard = Self {
             session: session.clone(),
@@ -443,7 +469,9 @@ impl Extended {
         if pending() {
             return Err("Restore Previous Display Layout before extending".into());
         }
-        if guard.original.find(key).is_none() {
+        if guard.original.cloned(key) {
+            guard.split_clone(&available)?;
+        } else if guard.original.find(key).is_none() {
             // Avoid a second modeset when Windows accepts the native size.
             let native = size.map(|s| guard.original.plan(path, s)).transpose()?;
             let plan = match native {
@@ -478,6 +506,45 @@ impl Extended {
         options.display_number = Some(n);
         session.log(format!("Extend selected DISPLAY{n} for tablet {size:?}"));
         Ok(guard)
+    }
+    fn split_clone(&mut self, available: &Layout) -> Result<()> {
+        // The global Windows Extend preset is safe to request only for this
+        // two-screen clone. It may otherwise rearrange unrelated monitors.
+        let primary = self.original.primary()?;
+        if self.original.paths.len() != 2
+            || primary == self.key
+            || available.paths.iter().any(|p| {
+                p.targetInfo.targetAvailable.as_bool() && self.original.find(target(p)).is_none()
+            })
+        {
+            return Err("Separate the tablet from the duplicated display in Windows Display settings, then retry Extend".into());
+        }
+        if self.session.stopped() || !Layout::active()?.same(&self.original) {
+            return Err("Display setup interrupted".into());
+        }
+        snapshot::save(&self.original)?;
+        self.changed = true;
+        check(unsafe { SetDisplayConfig(None, None, SDC_APPLY | SDC_TOPOLOGY_EXTEND) })?;
+        for _ in 0..32 {
+            if self.session.wait(Duration::from_millis(125)) {
+                break;
+            }
+            let now = Layout::active()?;
+            if now.paths.len() == 2
+                && now.find(self.key).is_some()
+                && !now.cloned(self.key)
+                && now.primary()? == primary
+                && now.preserves(&self.original, Some(self.key))
+                && self.output().is_ok()
+            {
+                self.applied = Some(now);
+                return Ok(());
+            }
+        }
+        Err(
+            "Windows could not separate the virtual monitor while preserving the laptop display"
+                .into(),
+        )
     }
     fn change(&mut self, plan: Layout) -> Result<()> {
         let primary = self.original.primary()?;

@@ -80,3 +80,32 @@ fn refuse_to_reuse_physical_source() {
     vdd.sourceInfo.id = 1;
     assert!(original.plan(vdd, (1280, 800)).is_err());
 }
+
+#[test]
+fn monitor_identity_on_shared_gpu_is_exact() {
+    let child = r"DISPLAY\MTT1337\1&28A6823A&0&UID256";
+    assert!(matches_device(
+        r"\\?\DISPLAY#MTT1337#1&28a6823a&0&UID256#{monitor}",
+        child
+    ));
+    assert!(!matches_device(
+        r"\\?\DISPLAY#MTT1337#1&28a6823a&0&UID2560#{monitor}",
+        child
+    ));
+    assert!(!matches_device(
+        r"\\?\DISPLAY#CMN1521#5&2e0e194d&0&UID512#{monitor}",
+        child
+    ));
+}
+
+#[test]
+fn recognize_virtual_target_sharing_the_laptop_source() {
+    let mut layout = physical();
+    let mut virtual_path = path(8, DISPLAYCONFIG_OUTPUT_TECHNOLOGY_INDIRECT_WIRED);
+    let key = target(&virtual_path);
+    layout.paths.push(virtual_path);
+    assert!(!layout.cloned(key));
+    virtual_path.sourceInfo = layout.paths[0].sourceInfo;
+    *layout.paths.last_mut().unwrap() = virtual_path;
+    assert!(layout.cloned(key));
+}
