@@ -8,6 +8,8 @@ Download **old-tablet-display-1.0.0-beta.2-setup.exe** for a fresh installation.
 
 For a portable installation, extract the entire portable ZIP. The CLI ZIP is for terminal users. The source archive and THIRD-PARTY.txt accompany the bundled USB tools.
 
+Viewer 0.2.2 uses signing certificate SHA-256 `e4f0ba7460e19308bc12c25f391c4792a4ae8d21b68fef6a779c12913afb6b4d`.
+
 ## Using Extend
 
 1. Connect the tablet over USB and open the viewer.
